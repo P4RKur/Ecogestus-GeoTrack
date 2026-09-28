@@ -33,10 +33,7 @@ class ProjectHomeScreen extends ConsumerWidget {
         SizedBox(
           height: 120,
           child: FilledButton.icon(
-            onPressed: open
-                ? () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Captura de registos: próxima etapa (M4).')))
-                : null,
+            onPressed: open ? () => context.push('/capture/$projectUuid') : null,
             icon: const Icon(Icons.add_a_photo_outlined, size: 32),
             label: const Text('NOVO REGISTO', style: TextStyle(fontSize: 20)),
           ),

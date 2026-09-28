@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/auth/login_screen.dart';
+import '../features/capture/capture_screen.dart';
 import '../features/map/project_map_screen.dart';
 import '../features/projects/my_projects_screen.dart';
 import '../features/projects/project_home_screen.dart';
 import '../features/projects/project_shell.dart';
+import '../features/records/record_detail_screen.dart';
+import '../features/records/record_edit_screen.dart';
 import '../features/records/records_list_screen.dart';
 import '../features/sync/sync_screen.dart';
 import 'providers.dart';
@@ -32,6 +35,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/projects', builder: (_, _) => const MyProjectsScreen()),
       GoRoute(path: '/sync', builder: (_, _) => const SyncScreen()),
+      GoRoute(path: '/capture/:uuid', builder: (_, s) => CaptureScreen(projectUuid: s.pathParameters['uuid']!)),
+      GoRoute(
+        path: '/record/:uuid',
+        builder: (_, s) => RecordDetailScreen(recordUuid: s.pathParameters['uuid']!),
+        routes: [
+          GoRoute(path: 'edit', builder: (_, s) => RecordEditScreen(recordUuid: s.pathParameters['uuid']!)),
+        ],
+      ),
       ShellRoute(
         builder: (context, state, child) =>
             ProjectShell(projectUuid: state.pathParameters['uuid']!, location: state.matchedLocation, child: child),

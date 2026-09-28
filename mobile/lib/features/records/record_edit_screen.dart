@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/providers.dart';
+import '../../core/forms/form_schema.dart';
+import '../forms/dynamic_form.dart';
+
+/// Edição do formulário de um registo próprio. Volta à fila de sincronização;
+/// se alguém o alterou entretanto no servidor, a alteração fica "em revisão".
+class RecordEditScreen extends ConsumerStatefulWidget {
+  const RecordEditScreen({super.key, required this.recordUuid});
+
+  final String recordUuid;
+
+  @override
+  ConsumerState<RecordEditScreen> createState() => _RecordEditScreenState();
+}
+
+class _RecordEditScreenState extends ConsumerState<RecordEditScreen> {
+  Map<String, dynamic>? _data;
+  Map<String, String> _errors = {};
+  bool _saving = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final record = ref.watch(recordProvider(widget.recordUuid)).value;
+    final schema = record == null ? null : ref.watch(recordSchemaProvider((record.projectUuid, record.formVersion))).value;
+
+    if (record == null || schema == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+
+    final data = _data ??= decodeJson(record.formDataJson);
+
+    Future<void> save({required bool complete}) async {
+      const v = FormValidator();
+      final errors = v.validate(schema, data, requireComplete: complete);
+      if (errors.isNotEmpty) return setState(() => _errors = errors);
+      setState(() => _saving = true);
+      await ref.read(recordsRepositoryProvider).updateForm(widget.recordUuid, v.normalize(schema, data), complete: complete);
+      ref.read(syncProvider.notifier).syncNow();
+      if (context.mounted) context.pop();
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text('Editar ${record.code ?? record.localCode ?? ''}')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: DynamicForm(
+          schema: schema,
+          data: data,
+          errors: _errors,
+          onChanged: (d) => setState(() {
+            _data = d;
+            if (_errors.isNotEmpty) _errors = const FormValidator().validate(schema, d);
+          }),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(children: [
+            if (record.status == 'draft') ...[
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _saving ? null : () => save(complete: false),
+                  child: const Text('Rascunho'),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              flex: 2,
+              child: FilledButton.icon(
+                onPressed: _saving ? null : () => save(complete: true),
+                icon: const Icon(Icons.check),
+                label: const Text('GUARDAR'),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

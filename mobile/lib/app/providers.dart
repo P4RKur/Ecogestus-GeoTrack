@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api/api_client.dart';
 import '../core/auth/session.dart';
 import '../core/db/app_database.dart';
+import '../core/db/records_repository.dart';
+import '../core/forms/form_schema.dart';
 import '../core/sync/pull_service.dart';
 
 // ------------------------------------------------------------------ infra
@@ -19,6 +21,8 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   ref.onDispose(db.close);
   return db;
 });
+
+final recordsRepositoryProvider = Provider<RecordsRepository>((ref) => RecordsRepository(ref.watch(databaseProvider)));
 
 final sessionStoreProvider = Provider<SessionStore>((_) => SessionStore());
 
@@ -179,5 +183,17 @@ final pendingCountProvider = StreamProvider.family<int, String?>(
 
 final todayCountProvider =
     StreamProvider.family<int, String>((ref, projectUuid) => ref.watch(databaseProvider).watchTodayCount(projectUuid));
+
+final recordProvider =
+    StreamProvider.family<Record?, String>((ref, uuid) => ref.watch(recordsRepositoryProvider).watchRecord(uuid));
+
+final recordPhotosProvider =
+    StreamProvider.family<List<Photo>, String>((ref, uuid) => ref.watch(recordsRepositoryProvider).watchPhotos(uuid));
+
+/// Formulário com que um registo foi preenchido (projeto, versão).
+final recordSchemaProvider = FutureProvider.family<FormSchema?, (String, int)>((ref, key) async {
+  final form = await ref.watch(recordsRepositoryProvider).formVersion(key.$1, key.$2);
+  return form == null ? null : FormSchema.fromJson(decodeJson(form.schemaJson));
+});
 
 Map<String, dynamic> decodeJson(String s) => (jsonDecode(s) as Map).cast<String, dynamic>();
