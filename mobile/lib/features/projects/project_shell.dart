@@ -1,0 +1,59 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/providers.dart';
+import '../../shared/widgets/sync_badge.dart';
+
+/// Moldura comum a todos os ecrãs dentro de um projeto: faixa do projeto ativo
+/// sempre visível (evita registar no projeto errado) + navegação inferior.
+class ProjectShell extends ConsumerWidget {
+  const ProjectShell({super.key, required this.projectUuid, required this.location, required this.child});
+
+  final String projectUuid;
+  final String location;
+  final Widget child;
+
+  static const _tabs = ['', '/map', '/records'];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final project = ref.watch(projectProvider(projectUuid)).value;
+    final scheme = Theme.of(context).colorScheme;
+    final base = '/projects/$projectUuid';
+    final index = location.endsWith('/map') ? 1 : (location.endsWith('/records') ? 2 : 0);
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Os meus projetos',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.go('/projects'),
+        ),
+        titleSpacing: 0,
+        title: Row(children: [
+          Container(width: 5, height: 36, color: scheme.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Projeto ativo', style: Theme.of(context).textTheme.labelSmall),
+              Text(project?.name ?? '…', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+            ]),
+          ),
+        ]),
+        actions: [SyncBadge(projectUuid: projectUuid)],
+      ),
+      body: child,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: (i) => context.go('$base${_tabs[i]}'),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Início'),
+          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Mapa'),
+          NavigationDestination(icon: Icon(Icons.list_alt_outlined), selectedIcon: Icon(Icons.list_alt), label: 'Registos'),
+        ],
+      ),
+    );
+  }
+}

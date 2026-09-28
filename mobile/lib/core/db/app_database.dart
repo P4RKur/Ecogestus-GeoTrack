@@ -1,0 +1,113 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+import 'tables.dart';
+
+export 'tables.dart';
+
+part 'app_database.g.dart';
+
+/// Base de dados local: fonte de verdade da UI. A UI nunca espera pela rede.
+@DriftDatabase(tables: [Projects, FormVersions, Records, Photos, SyncCursors, KeyValues])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'geotrack'));
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+        },
+      );
+
+  // ---------------------------------------------------------------- projetos
+
+  Stream<List<Project>> watchProjects() =>
+      (select(projects)..orderBy([(p) => OrderingTerm.asc(p.name)])).watch();
+
+  Stream<Project?> watchProject(String uuid) =>
+      (select(projects)..where((p) => p.uuid.equals(uuid))).watchSingleOrNull();
+
+  Future<FormVersion?> currentForm(String projectUuid) async {
+    final project = await (select(projects)..where((p) => p.uuid.equals(projectUuid))).getSingleOrNull();
+    if (project?.formVersionUuid == null) return null;
+    return (select(formVersions)..where((f) => f.uuid.equals(project!.formVersionUuid!))).getSingleOrNull();
+  }
+
+  Future<List<String>> knownFormUuids() => select(formVersions).map((f) => f.uuid).get();
+
+  // ---------------------------------------------------------------- registos
+
+  Stream<List<Record>> watchRecords(String projectUuid, {bool onlyMine = false}) {
+    final q = select(records)
+      ..where((r) => r.projectUuid.equals(projectUuid) & r.deleted.equals(false))
+      ..orderBy([(r) => OrderingTerm.desc(r.clientCreatedAt)]);
+    if (onlyMine) q.where((r) => r.isMine.equals(true));
+    return q.watch();
+  }
+
+  /// Registos que ainda não chegaram ao servidor (ou fotos por enviar).
+  Stream<int> watchPendingCount({String? projectUuid}) {
+    final pending = records.syncState.equalsValue(SyncState.pending);
+    final where = projectUuid == null ? pending : pending & records.projectUuid.equals(projectUuid);
+    final count = records.uuid.count();
+    return (selectOnly(records)
+          ..addColumns([count])
+          ..where(where))
+        .map((row) => row.read(count) ?? 0)
+        .watchSingle();
+  }
+
+  Stream<int> watchTodayCount(String projectUuid) {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day);
+    final count = records.uuid.count();
+    return (selectOnly(records)
+          ..addColumns([count])
+          ..where(records.projectUuid.equals(projectUuid) &
+              records.isMine.equals(true) &
+              records.deleted.equals(false) &
+              records.clientCreatedAt.isBiggerOrEqualValue(start)))
+        .map((row) => row.read(count) ?? 0)
+        .watchSingle();
+  }
+
+  Future<bool> hasUnsyncedData({String? projectUuid}) async {
+    final q = select(records)
+      ..where((r) => r.syncState.isNotValue(SyncState.synced.index))
+      ..limit(1);
+    if (projectUuid != null) q.where((r) => r.projectUuid.equals(projectUuid));
+    final photosQ = select(photos)
+      ..where((p) => p.uploaded.equals(false) & p.localPath.isNotNull())
+      ..limit(1);
+    if (projectUuid != null) photosQ.where((p) => p.projectUuid.equals(projectUuid));
+    return (await q.get()).isNotEmpty || (await photosQ.get()).isNotEmpty;
+  }
+
+  // ------------------------------------------------------------------ cursores
+
+  Future<Map<String, int>> cursors() async {
+    final rows = await select(syncCursors).get();
+    return {for (final r in rows) r.projectUuid: r.cursor};
+  }
+
+  // ---------------------------------------------------------------- key/value
+
+  Future<String?> getValue(String key) async =>
+      (await (select(keyValues)..where((k) => k.key.equals(key))).getSingleOrNull())?.value;
+
+  Future<void> setValue(String key, String value) =>
+      into(keyValues).insertOnConflictUpdate(KeyValuesCompanion.insert(key: key, value: value));
+
+  Stream<String?> watchValue(String key) =>
+      (select(keyValues)..where((k) => k.key.equals(key))).watchSingleOrNull().map((r) => r?.value);
+
+  /// Apaga tudo (logout). Só deve ser chamado sem dados por sincronizar.
+  Future<void> wipe() => transaction(() async {
+        for (final table in allTables) {
+          await delete(table).go();
+        }
+      });
+}

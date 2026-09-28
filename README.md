@@ -27,5 +27,29 @@ php artisan serve                          # http://localhost:8000/admin
 php artisan test
 ```
 
+## App móvel (Flutter)
+
+Ambiente desta máquina: Flutter em `C:\mobile\flutter`, Android SDK em `C:\mobile\Android\Sdk`
+(caminhos sem espaços — obrigatório), JDK do Android Studio (`flutter config --jdk-dir`).
+
+```bash
+cd mobile
+flutter pub get
+dart run build_runner build          # gera o código Drift (app_database.g.dart)
+flutter test
+```
+
+Correr no telemóvel ligado por USB, com o backend local (`php artisan serve` na porta 8000):
+
+```bash
+adb reverse tcp:8000 tcp:8000        # o "localhost:8000" do telemóvel passa a ser o do PC, pelo cabo
+flutter run --dart-define=API_URL=http://127.0.0.1:8000
+```
+
+Problemas conhecidos no Windows:
+- `Unable to establish loopback connection` no Gradle → definir
+  `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\mobile\tmp` (a pasta TEMP do utilizador tem espaços).
+- As cmdline-tools recentes substituíram o `sdkmanager` por `android sdk install "<pacote>"`.
+
 Utilizadores de teste (palavra-passe `password`): `admin@geotrack.test` (admin),
 `carlos@geotrack.test`, `joao@geotrack.test`, `maria@geotrack.test` (técnicos do projeto São Vicente).

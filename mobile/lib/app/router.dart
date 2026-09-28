@@ -1,0 +1,51 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../features/auth/login_screen.dart';
+import '../features/map/project_map_screen.dart';
+import '../features/projects/my_projects_screen.dart';
+import '../features/projects/project_home_screen.dart';
+import '../features/projects/project_shell.dart';
+import '../features/records/records_list_screen.dart';
+import '../features/sync/sync_screen.dart';
+import 'providers.dart';
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier(0);
+  ref.listen(authProvider, (_, _) => refresh.value++);
+  ref.onDispose(refresh.dispose);
+
+  return GoRouter(
+    initialLocation: '/projects',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final auth = ref.read(authProvider);
+      if (auth.isLoading) return null;
+      final loggedIn = auth.value != null;
+      final atLogin = state.matchedLocation == '/login';
+      if (!loggedIn) return atLogin ? null : '/login';
+      if (atLogin) return '/projects';
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/projects', builder: (_, _) => const MyProjectsScreen()),
+      GoRoute(path: '/sync', builder: (_, _) => const SyncScreen()),
+      ShellRoute(
+        builder: (context, state, child) =>
+            ProjectShell(projectUuid: state.pathParameters['uuid']!, location: state.matchedLocation, child: child),
+        routes: [
+          GoRoute(
+            path: '/projects/:uuid',
+            builder: (_, s) => ProjectHomeScreen(projectUuid: s.pathParameters['uuid']!),
+            routes: [
+              GoRoute(path: 'map', builder: (_, s) => ProjectMapScreen(projectUuid: s.pathParameters['uuid']!)),
+              GoRoute(path: 'records', builder: (_, s) => RecordsListScreen(projectUuid: s.pathParameters['uuid']!)),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+});

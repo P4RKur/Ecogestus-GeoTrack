@@ -239,8 +239,9 @@ Operadores de lógica condicional: `eq, neq, in, not_in, gt, lt, filled, empty`,
 ## 5. Estratégia offline
 
 - **Drift/SQLite é a fonte de dados da UI**, sempre. A UI nunca espera pela rede; lê da base local e reage (streams) quando a sincronização a atualiza.
-- Tabelas locais: `projects`, `project_members`, `form_versions`, `records`, `photos`, `outbox`, `sync_state` (cursor), `app_session`.
-- **Guardar um registo** = transação local única: grava `records` + `photos` + entrada no `outbox`. Nenhuma chamada de rede no caminho crítico.
+- Tabelas locais (Drift): `projects`, `form_versions`, `records`, `photos`, `sync_cursors` (cursor por projeto), `key_values`. A sessão (token) fica no armazenamento seguro do sistema (Keystore/Keychain), não na base de dados.
+- **Fila de saída sem tabela própria:** `records.sync_state` (`synced | pending | error | conflict`) e `photos.uploaded` indicam o que falta enviar. Um registo alterado volta a `pending`; o pull nunca substitui um registo `pending`.
+- **Guardar um registo** = transação local única: grava `records` (com `sync_state = pending`) + `photos`. Nenhuma chamada de rede no caminho crítico.
 - **Fotos**: capturadas para a pasta de documentos da app (não galeria/cache → não são limpas pelo SO), comprimidas para ~1920 px / JPEG 80 % (~400 KB), com EXIF GPS. O original nunca é apagado antes de o servidor confirmar o upload (`sha256` coincide).
 - **GPS**: o `geolocator` arranca ao abrir o fluxo de captura (aquecimento), e a posição é fixada na primeira foto. Aguarda até N segundos a melhor precisão; mostra a precisão ao técnico (verde ≤10 m, amarelo ≤25 m, vermelho >25 m) e permite ajustar manualmente no mapa (`location_source = manual`). Funciona sem Internet (GNSS não precisa de rede; só o A-GPS fica mais lento).
 - **Mapas offline**: no MVP, o mapa mostra os pontos mesmo sem tiles (fundo neutro). Tiles offline (MBTiles pré-gerado por projeto) ficam para a Fase 2 — a política da OpenStreetMap proíbe descarregamento em massa dos seus servidores, por isso será preciso um fornecedor que o permita ou tiles próprios.
