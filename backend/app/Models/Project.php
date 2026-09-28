@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ProjectStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+
+class Project extends Model
+{
+    use HasFactory, HasUuids;
+
+    public const DEFAULT_SETTINGS = [
+        'technicians_see_all_records' => true,
+        'gps_good_accuracy_m' => 10,
+        'gps_max_accuracy_m' => 25,
+        'max_photos' => 10,
+    ];
+
+    protected $attributes = [
+        'status' => 'draft',
+        'settings' => '{}',
+        'next_record_number' => 1,
+    ];
+
+    protected $fillable = [
+        'name', 'description', 'client', 'country', 'municipality', 'location',
+        'code_prefix', 'start_date', 'end_date', 'status', 'settings', 'created_by',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'start_date' => 'date',
+            'end_date' => 'date',
+            'archived_at' => 'datetime',
+            'status' => ProjectStatus::class,
+            'settings' => 'array',
+        ];
+    }
+
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
+
+    public function members(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'project_users')
+            ->using(ProjectUser::class)
+            ->withPivot('role')
+            ->withTimestamps();
+    }
+
+    public function formFields(): HasMany
+    {
+        return $this->hasMany(ProjectFormField::class)->orderBy('order');
+    }
+
+    public function formVersions(): HasMany
+    {
+        return $this->hasMany(ProjectFormVersion::class);
+    }
+
+    public function currentFormVersion(): BelongsTo
+    {
+        return $this->belongsTo(ProjectFormVersion::class, 'current_form_version_id');
+    }
+
+    public function records(): HasMany
+    {
+        return $this->hasMany(Record::class);
+    }
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(Photo::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function scopeNotArchived(Builder $q): Builder
+    {
+        return $q->whereNull('archived_at');
+    }
+
+    public function scopeVisibleTo(Builder $q, User $user): Builder
+    {
+        if ($user->isAdmin()) {
+            return $q;
+        }
+
+        return $q->whereHas('members', fn ($m) => $m->whereKey($user->getKey()));
+    }
+
+    public function setting(string $key): mixed
+    {
+        return ($this->settings ?? [])[$key] ?? self::DEFAULT_SETTINGS[$key] ?? null;
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    /**
+     * O servidor aceita um registo criado no dispositivo neste instante?
+     *
+     * A app só deixa criar registos em projetos ativos; aqui somos tolerantes para
+     * nunca deitar fora trabalho de campo feito offline antes de o estado mudar.
+     * Um projeto arquivado só aceita registos criados antes do arquivo.
+     */
+    public function acceptsRecordsCreatedAt(?\DateTimeInterface $clientCreatedAt): bool
+    {
+        if ($this->status === ProjectStatus::Draft) {
+            return false;
+        }
+
+        if ($this->isArchived()) {
+            return $clientCreatedAt !== null && $clientCreatedAt < $this->archived_at;
+        }
+
+        return true;
+    }
+
+    /** Aceita novos registos a partir da app (projeto ativo e não arquivado). */
+    public function isOpenForCollection(): bool
+    {
+        return $this->status === ProjectStatus::Active && ! $this->isArchived();
+    }
+
+    /** Reserva atomicamente o próximo número sequencial e devolve o código (ex: SV-2026-000124). */
+    public function allocateRecordCode(): string
+    {
+        $number = DB::selectOne(
+            'UPDATE projects SET next_record_number = next_record_number + 1 WHERE id = ? RETURNING next_record_number - 1 AS n',
+            [$this->id]
+        )->n;
+
+        $year = ($this->start_date ?? now())->format('Y');
+
+        return sprintf('%s-%s-%06d', $this->code_prefix, $year, $number);
+    }
+}

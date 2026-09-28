@@ -1,0 +1,22 @@
+[
+  {"name": "sem condição", "condition": null, "data": {}, "expected": true},
+  {"name": "eq boolean verdadeiro", "condition": {"all": [{"field": "a", "op": "eq", "value": true}]}, "data": {"a": true}, "expected": true},
+  {"name": "eq boolean falso", "condition": {"all": [{"field": "a", "op": "eq", "value": true}]}, "data": {"a": false}, "expected": false},
+  {"name": "eq campo ausente", "condition": {"all": [{"field": "a", "op": "eq", "value": true}]}, "data": {}, "expected": false},
+  {"name": "eq tipos diferentes não coincidem", "condition": {"all": [{"field": "a", "op": "eq", "value": "1"}]}, "data": {"a": 1}, "expected": false},
+  {"name": "neq", "condition": {"all": [{"field": "a", "op": "neq", "value": "x"}]}, "data": {"a": "y"}, "expected": true},
+  {"name": "in", "condition": {"all": [{"field": "t", "op": "in", "value": ["horeca", "comercio"]}]}, "data": {"t": "comercio"}, "expected": true},
+  {"name": "not_in", "condition": {"all": [{"field": "t", "op": "not_in", "value": ["horeca"]}]}, "data": {"t": "horeca"}, "expected": false},
+  {"name": "eq em multi_select = contém", "condition": {"all": [{"field": "m", "op": "eq", "value": "b"}]}, "data": {"m": ["a", "b"]}, "expected": true},
+  {"name": "in em multi_select = interseção", "condition": {"all": [{"field": "m", "op": "in", "value": ["x", "a"]}]}, "data": {"m": ["a"]}, "expected": true},
+  {"name": "gt", "condition": {"all": [{"field": "n", "op": "gt", "value": 3}]}, "data": {"n": 4}, "expected": true},
+  {"name": "gt não numérico", "condition": {"all": [{"field": "n", "op": "gt", "value": 3}]}, "data": {"n": "abc"}, "expected": false},
+  {"name": "lte", "condition": {"all": [{"field": "n", "op": "lte", "value": 3}]}, "data": {"n": 3}, "expected": true},
+  {"name": "filled", "condition": {"all": [{"field": "s", "op": "filled"}]}, "data": {"s": "x"}, "expected": true},
+  {"name": "filled vazio", "condition": {"all": [{"field": "s", "op": "filled"}]}, "data": {"s": ""}, "expected": false},
+  {"name": "empty lista vazia", "condition": {"all": [{"field": "s", "op": "empty"}]}, "data": {"s": []}, "expected": true},
+  {"name": "all exige todas", "condition": {"all": [{"field": "a", "op": "eq", "value": true}, {"field": "b", "op": "eq", "value": 1}]}, "data": {"a": true, "b": 2}, "expected": false},
+  {"name": "any basta uma", "condition": {"any": [{"field": "a", "op": "eq", "value": true}, {"field": "b", "op": "eq", "value": 1}]}, "data": {"a": false, "b": 1}, "expected": true},
+  {"name": "aninhado", "condition": {"all": [{"field": "a", "op": "eq", "value": true}, {"any": [{"field": "t", "op": "eq", "value": "x"}, {"field": "t", "op": "eq", "value": "y"}]}]}, "data": {"a": true, "t": "y"}, "expected": true},
+  {"name": "operador desconhecido falha", "condition": {"all": [{"field": "a", "op": "regex", "value": ".*"}]}, "data": {"a": "x"}, "expected": false}
+]

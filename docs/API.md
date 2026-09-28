@@ -1,0 +1,101 @@
+# API v1 — contrato mobile ↔ servidor
+
+Base: `/api/v1`. Autenticação: `Authorization: Bearer <token>` (Sanctum, um token por dispositivo).
+Todos os identificadores expostos são UUIDs gerados no cliente (registos, fotos) ou no servidor (projetos, formulários).
+
+## Autenticação
+
+| Método | Caminho | Corpo | Resposta |
+|---|---|---|---|
+| POST | `/auth/login` | `email, password, device_name, device_id` | `{ token, user }` — 422 se credenciais inválidas; 10 tentativas/min |
+| GET | `/me` | — | `user` |
+| POST | `/auth/logout` | — | revoga o token do dispositivo |
+| GET | `/ping` | — | teste de conectividade real (sem autenticação) |
+
+Um `401` durante a sincronização **não** deve apagar dados locais: pedir novo login e retomar.
+
+## Ciclo de sincronização
+
+Ordem obrigatória: **push registos → upload fotos → pull**.
+
+### POST `/sync/push`
+
+Até 50 registos por pedido. Cada item é independente (um erro não afeta os outros) e idempotente por `uuid`.
+
+```json
+{
+  "device_id": "a1b2…",
+  "records": [{
+    "uuid": "0192f…",                 // gerado no dispositivo (UUID v7)
+    "project_uuid": "…",
+    "base_version": null,             // null = novo; senão a última `version` recebida do servidor
+    "form_version": 1,                // versão do formulário usada no preenchimento
+    "status": "complete",             // ou "draft" (não valida obrigatórios)
+    "latitude": 16.8864123, "longitude": -24.9885456,
+    "gps_accuracy": 4.2, "altitude": 32,
+    "location_timestamp": "2026-10-02T10:41:00Z", "location_source": "gps",
+    "form_data": { "tipo_local": "via_publica", "separa_vidro": false },
+    "client_created_at": "2026-10-02T10:42:00Z",
+    "client_updated_at": "2026-10-02T10:42:00Z",
+    "deleted": false,
+    "photos": [{ "uuid": "…", "position": 0, "is_primary": true, "sha256": "…", "captured_at": "…",
+                 "latitude": 16.88, "longitude": -24.98, "width": 1920, "height": 1440 }],
+    "deleted_photos": []
+  }]
+}
+```
+
+Resposta — um resultado por item, pela mesma ordem:
+
+| `status` | Significado | Ação do cliente |
+|---|---|---|
+| `created` | Registo criado; `code` atribuído (ex: `SV-2026-000124`) | guardar `code`, `version`; enviar `photos_to_upload` |
+| `updated` | Alteração aplicada | guardar nova `version` |
+| `unchanged` | Já estava aplicado (reenvio) | idem |
+| `conflict` | Alguém alterou antes; a proposta ficou guardada para o admin decidir | marcar "em revisão"; o próximo pull traz a versão do servidor |
+| `rejected` | `reason`: `forbidden`, `project_closed`, `validation` (+`errors`), `unknown_form_version`, `project_mismatch` | manter localmente, mostrar erro, não reenviar em ciclo |
+
+Regras: campos ocultos pela lógica condicional e chaves desconhecidas são descartados; o técnico só altera registos
+próprios (gestores do projeto e admins alteram todos); projetos arquivados só aceitam registos com
+`client_created_at` anterior ao arquivo.
+
+### POST `/photos/{uuid}/file`
+
+`multipart/form-data` com `file` (jpeg/png/webp/heic, ≤15 MB). Os metadados têm de ter chegado antes via push.
+
+| Código | Significado |
+|---|---|
+| 200 `uploaded` / `unchanged` | guardado (ou já estava, mesmo sha256) — pode libertar-se espaço local |
+| 409 `unknown_photo` | fazer push do registo primeiro |
+| 422 `checksum_mismatch` | ficheiro diferente do anunciado — voltar a ler o ficheiro local |
+| 403 | não é o autor |
+
+### POST `/sync/pull`
+
+```json
+{ "cursors": { "<project_uuid>": 1234 }, "known_forms": ["<form_version_uuid>"] }
+```
+
+Resposta:
+
+```json
+{
+  "server_time": "…",
+  "projects": [ { "uuid": "…", "name": "…", "status": "active", "open_for_collection": true,
+                  "settings": {…}, "form_version_uuid": "…", "my_role": "technician" } ],
+  "forms":    [ { "uuid": "…", "project_uuid": "…", "version": 1, "schema": { "sections": [...] } } ],
+  "records":  [ { "uuid": "…", "code": "SV-2026-000124", "version": 2, "form_data": {…}, "photos": [...] },
+                { "uuid": "…", "deleted": true } ],
+  "cursors":  { "<project_uuid>": 1301 },
+  "has_more": false
+}
+```
+
+- `projects` é a lista **completa** de projetos do utilizador: um projeto que deixe de aparecer (removido da equipa,
+  arquivado, voltou a rascunho) deve ser retirado do dispositivo — só depois de todos os seus registos locais estarem sincronizados.
+- `forms` só inclui versões que o dispositivo ainda não conhece.
+- `records` é incremental por projeto; repetir o pull com os `cursors` devolvidos enquanto `has_more` for `true`.
+
+### GET `/photos/{uuid}/url?thumb=1`
+
+URL temporário (30 min) para ver uma fotografia de outro técnico do mesmo projeto.
