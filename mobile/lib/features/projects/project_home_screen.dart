@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
+import '../../core/auth/permissions.dart';
 import '../../shared/widgets/project_status.dart';
 
 class ProjectHomeScreen extends ConsumerWidget {
@@ -19,7 +20,7 @@ class ProjectHomeScreen extends ConsumerWidget {
 
     if (project == null) return const Center(child: CircularProgressIndicator());
 
-    final open = project.openForCollection;
+    final open = project.canCollect;
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -40,7 +41,7 @@ class ProjectHomeScreen extends ConsumerWidget {
         ),
         if (!open) ...[
           const SizedBox(height: 8),
-          Text('Este projeto não está a aceitar novos registos.',
+          Text(project.isViewer ? 'Tem acesso só de consulta a este projeto.' : 'Este projeto não está a aceitar novos registos.',
               textAlign: TextAlign.center, style: t.bodySmall),
         ],
         const SizedBox(height: 24),

@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../app/providers.dart';
+import '../../core/auth/permissions.dart';
 import '../../core/db/app_database.dart';
 import '../../core/forms/form_schema.dart';
 import '../../shared/widgets/geo_map.dart';
@@ -28,7 +29,8 @@ class RecordDetailScreen extends ConsumerWidget {
     final schema = ref.watch(recordSchemaProvider((record.projectUuid, record.formVersion))).value;
     final data = decodeJson(record.formDataJson);
     final t = Theme.of(context).textTheme;
-    final canEdit = record.isMine;
+    final project = ref.watch(projectProvider(record.projectUuid)).value;
+    final canEdit = project?.canEdit(record) ?? record.isMine;
 
     return Scaffold(
       appBar: AppBar(

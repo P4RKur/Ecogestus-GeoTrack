@@ -2,6 +2,7 @@
 
 namespace App\Services\Sync;
 
+use App\Enums\ProjectRole;
 use App\Http\Resources\ProjectResource;
 use App\Http\Resources\RecordResource;
 use App\Models\Project;
@@ -66,7 +67,12 @@ class PullService
                 ->with(['photos', 'user:id,uuid,name', 'formVersion:id,version'])
                 ->limit($budget + 1);
 
-            if (! $user->isAdmin() && ! $project->setting('technicians_see_all_records')) {
+            // Gestores do projeto veem sempre a equipa toda (revêem e corrigem registos no terreno).
+            $seesAll = $user->isAdmin()
+                || ($roles[$project->id] ?? null) === ProjectRole::Manager->value
+                || $project->setting('technicians_see_all_records');
+
+            if (! $seesAll) {
                 $query->where('user_id', $user->id);
             }
 

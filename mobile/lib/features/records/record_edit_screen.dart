@@ -25,7 +25,9 @@ class _RecordEditScreenState extends ConsumerState<RecordEditScreen> {
   @override
   Widget build(BuildContext context) {
     final record = ref.watch(recordProvider(widget.recordUuid)).value;
-    final schema = record == null ? null : ref.watch(recordSchemaProvider((record.projectUuid, record.formVersion))).value;
+    final schema = record == null
+        ? null
+        : ref.watch(recordSchemaProvider((record.projectUuid, record.formVersion))).value;
 
     if (record == null || schema == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
@@ -36,7 +38,9 @@ class _RecordEditScreenState extends ConsumerState<RecordEditScreen> {
       final errors = v.validate(schema, data, requireComplete: complete);
       if (errors.isNotEmpty) return setState(() => _errors = errors);
       setState(() => _saving = true);
-      await ref.read(recordsRepositoryProvider).updateForm(widget.recordUuid, v.normalize(schema, data), complete: complete);
+      await ref
+          .read(recordsRepositoryProvider)
+          .updateForm(widget.recordUuid, v.normalize(schema, data), complete: complete);
       ref.read(syncProvider.notifier).syncNow();
       if (context.mounted) context.pop();
     }
@@ -45,38 +49,54 @@ class _RecordEditScreenState extends ConsumerState<RecordEditScreen> {
       appBar: AppBar(title: Text('Editar ${record.code ?? record.localCode ?? ''}')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        child: DynamicForm(
-          schema: schema,
-          data: data,
-          errors: _errors,
-          onChanged: (d) => setState(() {
-            _data = d;
-            if (_errors.isNotEmpty) _errors = const FormValidator().validate(schema, d);
-          }),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!record.isMine)
+              Card(
+                margin: const EdgeInsets.only(top: 12),
+                child: ListTile(
+                  leading: const Icon(Icons.supervisor_account_outlined),
+                  title: Text('Registo de ${record.userName}'),
+                  subtitle: const Text('Está a corrigir como gestor do projeto. O autor do registo mantém-se.'),
+                ),
+              ),
+            DynamicForm(
+              schema: schema,
+              data: data,
+              errors: _errors,
+              onChanged: (d) => setState(() {
+                _data = d;
+                if (_errors.isNotEmpty) _errors = const FormValidator().validate(schema, d);
+              }),
+            ),
+          ],
         ),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(children: [
-            if (record.status == 'draft') ...[
+          child: Row(
+            children: [
+              if (record.status == 'draft') ...[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _saving ? null : () => save(complete: false),
+                    child: const Text('Rascunho'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
               Expanded(
-                child: OutlinedButton(
-                  onPressed: _saving ? null : () => save(complete: false),
-                  child: const Text('Rascunho'),
+                flex: 2,
+                child: FilledButton.icon(
+                  onPressed: _saving ? null : () => save(complete: true),
+                  icon: const Icon(Icons.check),
+                  label: const Text('GUARDAR'),
                 ),
               ),
-              const SizedBox(width: 12),
             ],
-            Expanded(
-              flex: 2,
-              child: FilledButton.icon(
-                onPressed: _saving ? null : () => save(complete: true),
-                icon: const Icon(Icons.check),
-                label: const Text('GUARDAR'),
-              ),
-            ),
-          ]),
+          ),
         ),
       ),
     );
