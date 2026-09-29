@@ -39,6 +39,9 @@ php artisan test
 - **Registos** — todos os projetos, filtros por projeto/técnico/data/conflito; detalhe com fotografias, mapa,
   respostas, histórico; *Editar respostas* e *Resolver conflito*
 - **Mapa** — pontos do projeto selecionado, agrupados, filtro por técnico
+- **Exportações** — Excel (folhas Registos, Fotografias, Perguntas), CSV (";", abre no Excel PT) e GeoJSON;
+  um, vários ou todos os projetos (com `project_id`/`project_name`); filtros por período e técnico; respostas em
+  texto legível ou em códigos internos. Também no botão *Exportar* da página do projeto
 - **Equipa** — utilizadores e perfis
 
 Regras do formulário: [docs/FORMULARIOS.md](docs/FORMULARIOS.md).

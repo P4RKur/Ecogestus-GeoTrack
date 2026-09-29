@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Exceptions\ProjectRuleException;
 use App\Filament\Pages\ProjectMap;
 use App\Filament\Resources\Projects\ProjectResource;
+use App\Filament\Support\ExportAction;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Projects\ProjectManager;
@@ -99,6 +100,8 @@ class ViewProject extends ViewRecord
                 ->icon('heroicon-o-map')
                 ->color('gray')
                 ->url(fn () => ProjectMap::getUrl(['project' => $this->record->uuid])),
+
+            ExportAction::make($p),
 
             EditAction::make()->label('Editar dados'),
 

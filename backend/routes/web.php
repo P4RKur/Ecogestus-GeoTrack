@@ -13,3 +13,12 @@ Route::get('photos/{photo:uuid}/file', function (Request $request, Photo $photo)
 
     return Photo::disk()->response($key);
 })->middleware('signed')->name('photos.file');
+
+// Link permanente para uma fotografia (usado nas exportações): só administradores com sessão;
+// redireciona para um URL temporário assinado — as fotografias nunca são públicas.
+Route::get('admin/fotos/{photo:uuid}', function (Photo $photo) {
+    abort_unless(auth()->user()?->isAdmin(), 403);
+    abort_unless($url = $photo->temporaryUrl(minutes: 10), 404);
+
+    return redirect()->away($url);
+})->middleware(['web', 'auth'])->name('admin.photo');
