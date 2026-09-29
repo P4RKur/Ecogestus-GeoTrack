@@ -13,6 +13,7 @@ import '../core/db/app_database.dart';
 import '../core/db/records_repository.dart';
 import '../core/forms/form_schema.dart';
 import '../core/sync/pull_service.dart';
+import '../core/sync/push_service.dart';
 
 // ------------------------------------------------------------------ infra
 
@@ -105,15 +106,34 @@ class AuthController extends AsyncNotifier<Session?> {
 
 enum SyncPhase { idle, running, failed }
 
+enum SyncStage { records, photos, download }
+
 class SyncStatus {
-  const SyncStatus({this.phase = SyncPhase.idle, this.message, this.lastSuccess});
+  const SyncStatus({
+    this.phase = SyncPhase.idle,
+    this.stage,
+    this.progress = const PushProgress(),
+    this.message,
+    this.lastSuccess,
+  });
 
   final SyncPhase phase;
+  final SyncStage? stage;
+  final PushProgress progress;
   final String? message;
   final DateTime? lastSuccess;
 
-  SyncStatus copyWith({SyncPhase? phase, String? message, DateTime? lastSuccess}) => SyncStatus(
+  SyncStatus copyWith({
+    SyncPhase? phase,
+    SyncStage? stage,
+    PushProgress? progress,
+    String? message,
+    DateTime? lastSuccess,
+  }) =>
+      SyncStatus(
         phase: phase ?? this.phase,
+        stage: stage,
+        progress: progress ?? this.progress,
         message: message,
         lastSuccess: lastSuccess ?? this.lastSuccess,
       );
@@ -121,10 +141,12 @@ class SyncStatus {
 
 final syncProvider = NotifierProvider<SyncController, SyncStatus>(SyncController.new);
 
-/// Sincroniza automaticamente: ao entrar, ao voltar ao primeiro plano e ao recuperar rede.
+/// Sincroniza automaticamente: ao entrar, ao voltar ao primeiro plano, ao recuperar rede,
+/// depois de guardar um registo e, enquanto houver pendentes, a cada 5 minutos.
 /// O técnico nunca precisa de pensar nisto (há também o botão "Sincronizar agora").
 class SyncController extends Notifier<SyncStatus> {
   Future<void>? _running;
+  bool _again = false;
 
   @override
   SyncStatus build() {
@@ -132,9 +154,13 @@ class SyncController extends Notifier<SyncStatus> {
       if (results.any((r) => r != ConnectivityResult.none)) syncNow();
     });
     final lifecycle = AppLifecycleListener(onResume: syncNow);
+    final timer = Timer.periodic(const Duration(minutes: 5), (_) async {
+      if (await ref.read(databaseProvider).hasUnsyncedData()) syncNow();
+    });
     ref.onDispose(() {
       sub.cancel();
       lifecycle.dispose();
+      timer.cancel();
     });
 
     ref.listen(authProvider, (_, next) {
@@ -144,17 +170,47 @@ class SyncController extends Notifier<SyncStatus> {
     return const SyncStatus();
   }
 
-  Future<void> syncNow() => _running ??= _run().whenComplete(() => _running = null);
+  /// Se já houver um ciclo a decorrer, agenda outro logo a seguir
+  /// (ex: registo guardado a meio de uma sincronização).
+  Future<void> syncNow() {
+    if (_running != null) {
+      _again = true;
+      return _running!;
+    }
+    return _running = _loop().whenComplete(() => _running = null);
+  }
+
+  Future<void> _loop() async {
+    do {
+      _again = false;
+      await _run();
+    } while (_again && state.phase != SyncPhase.failed);
+  }
 
   Future<void> _run() async {
     final session = ref.read(authProvider).value;
     if (session == null) return;
 
-    state = state.copyWith(phase: SyncPhase.running);
+    final db = ref.read(databaseProvider);
+    final api = ref.read(apiClientProvider);
+
+    state = state.copyWith(phase: SyncPhase.running, stage: SyncStage.records);
     try {
-      // M5: push de registos e fotos antes do pull.
-      await PullService(ref.read(databaseProvider), ref.read(apiClientProvider), userUuid: session.user.uuid)
-          .pullAll();
+      // 1. registos → 2. fotografias → 3. receber alterações (docs/API.md)
+      await PushService(
+        db,
+        api,
+        deviceId: await ref.read(sessionStoreProvider).deviceId(),
+        onProgress: (p) => state = state.copyWith(
+          phase: SyncPhase.running,
+          stage: p.recordsDone < p.recordsTotal ? SyncStage.records : SyncStage.photos,
+          progress: p,
+        ),
+      ).pushAll();
+
+      state = state.copyWith(phase: SyncPhase.running, stage: SyncStage.download);
+      await PullService(db, api, userUuid: session.user.uuid).pullAll();
+
       state = state.copyWith(phase: SyncPhase.idle, lastSuccess: DateTime.now());
     } on UnauthorizedFailure {
       state = state.copyWith(phase: SyncPhase.failed, message: const UnauthorizedFailure().message);
@@ -180,6 +236,11 @@ final recordsProvider = StreamProvider.family<List<Record>, String>(
 
 final pendingCountProvider = StreamProvider.family<int, String?>(
     (ref, projectUuid) => ref.watch(databaseProvider).watchPendingCount(projectUuid: projectUuid));
+
+final pendingPhotosCountProvider =
+    StreamProvider<int>((ref) => ref.watch(databaseProvider).watchPendingPhotosCount());
+
+final syncProblemsProvider = StreamProvider<List<Record>>((ref) => ref.watch(databaseProvider).watchSyncProblems());
 
 final todayCountProvider =
     StreamProvider.family<int, String>((ref, projectUuid) => ref.watch(databaseProvider).watchTodayCount(projectUuid));

@@ -27,6 +27,8 @@ class ServerFailure extends ApiFailure {
   const ServerFailure([super.message = 'O servidor não conseguiu responder. Tente mais tarde.']);
 }
 
+enum PhotoUploadResult { uploaded, recordNotSynced, checksumMismatch, forbidden, retryLater }
+
 class ApiClient {
   ApiClient({String? token, Dio? dio})
       : _dio = dio ??
@@ -61,6 +63,29 @@ class ApiClient {
 
   Future<Map<String, dynamic>> push({required String deviceId, required List<Map<String, dynamic>> records}) =>
       _post('/sync/push', {'device_id': deviceId, 'records': records});
+
+  /// Envia o ficheiro de uma foto (os metadados já seguiram no push).
+  Future<PhotoUploadResult> uploadPhoto(String uuid, String path) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/photos/$uuid/file',
+        data: FormData.fromMap({
+          'file': await MultipartFile.fromFile(path, filename: '$uuid.jpg', contentType: DioMediaType('image', 'jpeg')),
+        }),
+        options: Options(sendTimeout: const Duration(minutes: 3)),
+      );
+      return res.statusCode == 200 ? PhotoUploadResult.uploaded : PhotoUploadResult.retryLater;
+    } on DioException catch (e) {
+      return switch (e.response?.statusCode) {
+        409 => PhotoUploadResult.recordNotSynced,
+        422 => PhotoUploadResult.checksumMismatch,
+        403 => PhotoUploadResult.forbidden,
+        401 => throw const UnauthorizedFailure(),
+        null => throw const OfflineFailure(),
+        _ => PhotoUploadResult.retryLater,
+      };
+    }
+  }
 
   Future<Map<String, dynamic>> _post(String path, Object body) async {
     try {

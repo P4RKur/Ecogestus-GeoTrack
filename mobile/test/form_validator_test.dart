@@ -74,4 +74,20 @@ void main() {
   test('texto só com espaços conta como vazio', () {
     expect(v.validate(schema, {'tipo_local': 'via_publica', 'freguesia': '   '}), {'freguesia': 'Obrigatório'});
   });
+
+  test('tipo desconhecido obrigatório pede atualização da app', () {
+    final future = FormSchema.fromJson({
+      'sections': [
+        {
+          'key': 's',
+          'label': 'S',
+          'fields': [
+            {'key': 'assinatura', 'label': 'Assinatura', 'type': 'signature', 'required': true},
+          ],
+        },
+      ],
+    });
+    expect(v.validate(future, {}), {'assinatura': 'Atualize a aplicação para responder'});
+    expect(v.validate(future, {}, requireComplete: false), isEmpty);
+  });
 }

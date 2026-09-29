@@ -60,6 +60,22 @@ class AppDatabase extends _$AppDatabase {
         .watchSingle();
   }
 
+  /// Fotos com ficheiro no dispositivo ainda não enviadas.
+  Stream<int> watchPendingPhotosCount() {
+    final count = photos.uuid.count();
+    return (selectOnly(photos)
+          ..addColumns([count])
+          ..where(photos.uploaded.equals(false) & photos.deleted.equals(false) & photos.localPath.isNotNull()))
+        .map((row) => row.read(count) ?? 0)
+        .watchSingle();
+  }
+
+  /// Registos recusados pelo servidor ou em revisão — o técnico deve ver estes.
+  Stream<List<Record>> watchSyncProblems() => (select(records)
+        ..where((r) => r.syncState.isInValues([SyncState.error, SyncState.conflict]))
+        ..orderBy([(r) => OrderingTerm.desc(r.clientUpdatedAt)]))
+      .watch();
+
   Stream<int> watchTodayCount(String projectUuid) {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day);

@@ -137,10 +137,32 @@ class _FieldInput extends StatelessWidget {
                 },
                 onClear: value == null ? null : () => onChanged(null),
               ),
+            FieldType.unknown => const _UpdateAppNotice(),
             _ => const SizedBox.shrink(),
           },
         ),
     };
+  }
+}
+
+class _UpdateAppNotice extends StatelessWidget {
+  const _UpdateAppNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Icon(Icons.system_update, color: scheme.onErrorContainer),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text('Esta pergunta precisa de uma versão mais recente da aplicação. Atualize a app GeoTrack.',
+              style: TextStyle(color: scheme.onErrorContainer)),
+        ),
+      ]),
+    );
   }
 }
 

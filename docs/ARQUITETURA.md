@@ -272,7 +272,8 @@ Projetos e formulários só vêm do servidor (pull), portanto a ordem do ponto 2
 - ao abrir a app / voltar ao primeiro plano;
 - ao recuperar conectividade (`connectivity_plus` + ping real ao `/api/v1/ping`);
 - logo após guardar um registo (se houver rede);
-- periodicamente em background (`workmanager`, Android ~15 min; iOS é oportunista e **não fiável** — o primeiro plano é o mecanismo principal);
+- a cada 5 minutos com a app aberta, enquanto houver pendentes (implementado no M5);
+- em segundo plano com a app fechada (`workmanager`, Android ~15 min; iOS é oportunista e **não fiável**) — **adiado para depois do piloto (M8)**: o primeiro plano é o mecanismo principal e cobre o uso normal;
 - botão manual "Sincronizar agora".
 
 Backoff exponencial por item; um item com erro permanente (ex: validação) não bloqueia a fila — fica marcado e visível no ecrã de sincronização.

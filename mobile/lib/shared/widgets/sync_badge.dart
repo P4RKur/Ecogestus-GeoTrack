@@ -15,7 +15,8 @@ class SyncBadge extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(syncProvider);
-    final pending = ref.watch(pendingCountProvider(projectUuid)).value ?? 0;
+    final pending = (ref.watch(pendingCountProvider(projectUuid)).value ?? 0) +
+        (ref.watch(pendingPhotosCountProvider).value ?? 0);
 
     final Widget icon;
     final String tooltip;

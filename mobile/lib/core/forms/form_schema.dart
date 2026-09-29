@@ -69,7 +69,7 @@ enum FieldType {
       };
 
   /// Estes tipos vivem nas colunas do registo / tabela de fotos, não em form_data.
-  bool get storedOutsideFormData => this == photo || this == gps || this == unknown;
+  bool get storedOutsideFormData => this == photo || this == gps;
 }
 
 class FormFieldDef {
@@ -125,6 +125,11 @@ class FormValidator {
     for (final f in schema.fields) {
       if (f.type.storedOutsideFormData || !isVisible(f, data)) continue;
       final v = data[f.key];
+      // Tipo criado no servidor que esta versão da app não conhece: nunca saltar a pergunta em silêncio.
+      if (f.type == FieldType.unknown) {
+        if (requireComplete && f.required && _isEmpty(v)) errors[f.key] = 'Atualize a aplicação para responder';
+        continue;
+      }
       if (_isEmpty(v)) {
         if (requireComplete && f.required) errors[f.key] = 'Obrigatório';
         continue;
