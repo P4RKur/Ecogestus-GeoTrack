@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
-import '../../app/theme.dart';
 import '../../core/api/api_client.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -69,7 +68,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(Icons.location_on, size: 56, color: AppTheme.brand),
+                    Image.asset('assets/branding/mark.png', height: 72, semanticLabel: 'EcoGestus GeoTrack'),
                     const SizedBox(height: 12),
                     Text('EcoGestus GeoTrack',
                         textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),

@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\Records\Tables;
 
 use App\Filament\Resources\Records\RecordResource;
+use App\Filament\Support\AnswersFilter;
+use App\Models\Project;
 use App\Models\Record;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -16,7 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class RecordsTable
 {
-    public static function configure(Table $table, bool $withProject = true): Table
+    public static function configure(Table $table, bool $withProject = true, ?Project $project = null): Table
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query
@@ -77,7 +79,10 @@ class RecordsTable
                 TernaryFilter::make('has_conflict')->label('Com conflito'),
                 SelectFilter::make('status')->label('Estado')->options(['complete' => 'Completo', 'draft' => 'Rascunho']),
                 TrashedFilter::make()->label('Apagados'),
+                AnswersFilter::make($project),
             ])))
+            ->filtersFormColumns(2)
+            ->filtersFormWidth('3xl')
             ->recordActions([ViewAction::make()])
             ->recordUrl(fn (Record $r) => RecordResource::getUrl('view', ['record' => $r]))
             ->emptyStateHeading('Sem registos')

@@ -27,7 +27,10 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->brandName('EcoGestus GeoTrack')
-            ->favicon(asset('favicon.ico'))
+            ->brandLogo(fn () => view('filament.brand'))
+            ->darkModeBrandLogo(fn () => view('filament.brand', ['dark' => true]))
+            ->brandLogoHeight('2rem')
+            ->favicon(asset('favicon.png'))
             // Verde EcoGestus como acento; o resto neutro (ponto 28: "sustentável sem exagerar").
             ->colors([
                 'primary' => Color::hex('#1B6B4A'),

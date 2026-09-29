@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Primeiro plano do ícone adaptativo Android: marca dentro da zona segura (≈66 %). -->
+  <g transform="translate(512 512) scale(.62) translate(-512 -540)">
+    <ellipse cx="512" cy="846" rx="150" ry="34" fill="#FFFFFF" opacity=".22"/>
+    <path d="M512 842C512 842 276 594 276 428a236 236 0 1 1 472 0c0 166-236 414-236 414Z" fill="#FFFFFF"/>
+    <g id="leaf" transform="translate(-13 13)">
+      <path d="M418 512c0-118 78-196 214-204 0 136-82 214-200 214l-14-10Z" fill="#1B6B4A"/>
+      <path d="M426 516c52-58 104-104 170-156" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" fill="none"/>
+    </g>
+  </g>
+</svg>

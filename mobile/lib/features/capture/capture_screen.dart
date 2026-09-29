@@ -138,10 +138,16 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
 
     if (!mounted) return;
     final router = GoRouter.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(complete ? 'Registo guardado.' : 'Rascunho guardado.'),
-      action: SnackBarAction(label: 'NOVO', onPressed: () => router.push('/capture/${widget.projectUuid}')),
-    ));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(complete ? 'Registo guardado.' : 'Rascunho guardado.'),
+        action: SnackBarAction(label: 'NOVO REGISTO', onPressed: () => router.push('/capture/${widget.projectUuid}')),
+        // Com ação, o Flutter mantém a mensagem por omissão até ser tocada; aqui é só uma confirmação breve.
+        persist: false,
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+      ));
     router.pop();
   }
 

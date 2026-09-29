@@ -12,6 +12,7 @@ import '../../core/auth/permissions.dart';
 import '../../core/db/app_database.dart';
 import '../../core/forms/form_schema.dart';
 import '../../shared/widgets/geo_map.dart';
+import '../../shared/layout.dart';
 import 'records_list_screen.dart';
 
 class RecordDetailScreen extends ConsumerWidget {
@@ -44,7 +45,7 @@ class RecordDetailScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+      body: ListView(padding: EdgeInsets.only(bottom: bottomScrollInset(context)), children: [
         if (photos.isNotEmpty)
           SizedBox(
             height: 220,

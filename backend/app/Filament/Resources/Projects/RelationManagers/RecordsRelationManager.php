@@ -25,7 +25,7 @@ class RecordsRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        return RecordsTable::configure($table, withProject: false)
+        return RecordsTable::configure($table, withProject: false, project: $this->getOwnerRecord())
             ->recordUrl(fn ($record) => RecordResource::getUrl('view', ['record' => $record]));
     }
 }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="260 176 504 690">
+  <!-- Marca sem fundo (painel, ecrã de login): pino verde com folha branca. -->
+  <path d="M512 842C512 842 276 594 276 428a236 236 0 1 1 472 0c0 166-236 414-236 414Z" fill="#4CB782"/>
+  <g id="leaf" transform="translate(-13 13)">
+    <path d="M418 512c0-118 78-196 214-204 0 136-82 214-200 214l-14-10Z" fill="#FFFFFF"/>
+    <path d="M426 516c52-58 104-104 170-156" stroke="#4CB782" stroke-width="18" stroke-linecap="round" fill="none"/>
+  </g>
+</svg>

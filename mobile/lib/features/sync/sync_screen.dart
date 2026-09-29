@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/db/app_database.dart';
+import '../../shared/layout.dart';
 import '../records/records_list_screen.dart';
 
 class SyncScreen extends ConsumerWidget {
@@ -34,7 +35,7 @@ class SyncScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Sincronização')),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(24, 24, 24, bottomScrollInset(context, 24)),
         children: [
           Icon(
             running ? Icons.cloud_sync_outlined : (allDone ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../core/db/app_database.dart';
+import '../../shared/layout.dart';
 import '../../shared/widgets/project_status.dart';
 import '../../shared/widgets/sync_badge.dart';
 
@@ -52,7 +53,7 @@ class MyProjectsScreen extends ConsumerWidget {
               ]);
             }
             return ListView.separated(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, bottomScrollInset(context, 16)),
               itemCount: list.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (_, i) => _ProjectCard(project: list[i]),
