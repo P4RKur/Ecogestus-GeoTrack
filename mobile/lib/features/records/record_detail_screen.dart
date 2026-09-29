@@ -130,6 +130,9 @@ class RecordDetailScreen extends ConsumerWidget {
       FieldType.singleSelect => label(v),
       FieldType.multiSelect => (v as List).map(label).join(', '),
       FieldType.date => DateFormat('d MMM y', 'pt_PT').format(DateTime.parse(v as String)),
+      FieldType.rating => '$v / ${f.ratingMax}',
+      FieldType.slider => '$v ${f.unit ?? '%'}',
+      FieldType.integer || FieldType.decimal || FieldType.counter => f.unit == null ? '$v' : '$v ${f.unit}',
       _ => '$v',
     };
   }

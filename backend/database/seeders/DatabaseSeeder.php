@@ -8,7 +8,7 @@ use App\Enums\UserRole;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Forms\FormPublisher;
-use Database\Seeders\Forms\SaoVicenteContentoresForm;
+use App\Services\Forms\Templates\ContentoresTemplate;
 use Illuminate\Database\Seeder;
 
 /**
@@ -42,10 +42,11 @@ class DatabaseSeeder extends Seeder
             'status' => ProjectStatus::Active,
             'settings' => Project::DEFAULT_SETTINGS,
             'created_by' => $ana->id,
+            'owner_id' => $ana->id,
         ]);
 
         if (! $project->formFields()->exists()) {
-            $project->formFields()->createMany(SaoVicenteContentoresForm::fields());
+            $project->formFields()->createMany(ContentoresTemplate::fields());
         }
         $publisher->publish($project, $ana);
 

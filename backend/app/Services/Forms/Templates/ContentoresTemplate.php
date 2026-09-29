@@ -1,6 +1,6 @@
 <?php
 
-namespace Database\Seeders\Forms;
+namespace App\Services\Forms\Templates;
 
 /**
  * Formulário de referência: "São Vicente + Vidro — Ficha de Registo de Visita HORECA",
@@ -9,7 +9,7 @@ namespace Database\Seeders\Forms;
  * Os campos base (GPS, fotografias, técnico, data) não aparecem aqui: são colunas
  * estruturadas do registo, comuns a todos os projetos.
  */
-class SaoVicenteContentoresForm
+class ContentoresTemplate
 {
     public static function fields(): array
     {

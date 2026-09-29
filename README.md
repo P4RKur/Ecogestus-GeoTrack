@@ -27,6 +27,22 @@ php artisan serve                          # http://localhost:8000/admin
 php artisan test
 ```
 
+## Painel administrativo
+
+`http://localhost:8000/admin` (só perfis de administrador).
+
+- **Painel** — projetos ativos, registos, fotografias, técnicos, conflitos
+- **Projetos** — separadores Ativos / Rascunho / Concluídos / Arquivados; *Novo projeto* abre o assistente
+  (dados → base do formulário → equipa). Na página do projeto: separadores **Formulário** (editor de perguntas),
+  **Equipa** e **Registos**; ações Ativar, Pausar, Concluir, Arquivar, Duplicar, Desbloquear formulário /
+  Publicar nova versão (só o responsável), Transferir responsável
+- **Registos** — todos os projetos, filtros por projeto/técnico/data/conflito; detalhe com fotografias, mapa,
+  respostas, histórico; *Editar respostas* e *Resolver conflito*
+- **Mapa** — pontos do projeto selecionado, agrupados, filtro por técnico
+- **Equipa** — utilizadores e perfis
+
+Regras do formulário: [docs/FORMULARIOS.md](docs/FORMULARIOS.md).
+
 ## App móvel (Flutter)
 
 Ambiente desta máquina: Flutter em `C:\mobile\flutter`, Android SDK em `C:\mobile\Android\Sdk`

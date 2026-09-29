@@ -31,7 +31,7 @@ class Project extends Model
 
     protected $fillable = [
         'name', 'description', 'client', 'country', 'municipality', 'location',
-        'code_prefix', 'start_date', 'end_date', 'status', 'settings', 'created_by',
+        'code_prefix', 'start_date', 'end_date', 'status', 'settings', 'created_by', 'owner_id',
     ];
 
     protected function casts(): array
@@ -40,6 +40,7 @@ class Project extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'archived_at' => 'datetime',
+            'form_unlocked_at' => 'datetime',
             'status' => ProjectStatus::class,
             'settings' => 'array',
         ];
@@ -86,6 +87,12 @@ class Project extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** Administrador responsável: o único que pode abrir exceções ao bloqueio do formulário. */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
     }
 
     public function scopeNotArchived(Builder $q): Builder

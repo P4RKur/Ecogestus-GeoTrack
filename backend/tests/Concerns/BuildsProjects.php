@@ -8,7 +8,7 @@ use App\Enums\UserRole;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Forms\FormPublisher;
-use Database\Seeders\Forms\SaoVicenteContentoresForm;
+use App\Services\Forms\Templates\ContentoresTemplate;
 use Illuminate\Support\Str;
 
 trait BuildsProjects
@@ -31,7 +31,7 @@ trait BuildsProjects
             'start_date' => '2026-10-01',
             'status' => ProjectStatus::Active,
         ]);
-        $project->formFields()->createMany(SaoVicenteContentoresForm::fields());
+        $project->formFields()->createMany(ContentoresTemplate::fields());
         app(FormPublisher::class)->publish($project);
 
         foreach ($members as $user) {

@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geotrack/core/forms/form_schema.dart';
 
 void main() {
-  // Excerto do formulário São Vicente (backend/database/seeders/Forms/SaoVicenteContentoresForm.php).
+  // Excerto do formulário São Vicente (backend/app/Services/Forms/Templates/ContentoresTemplate.php).
   final schema = FormSchema.fromJson({
     'version': 1,
     'sections': [
@@ -95,5 +95,70 @@ void main() {
     expect(humanSyncError('Dados inválidos: tipo_local, contentor_numero', schema),
         'Dados inválidos: Tipo de local, Número');
     expect(humanSyncError('Sem acesso a este projeto', null), 'Sem acesso a este projeto');
+  });
+
+  group('tipos novos (M6)', () {
+    FormSchema one(Map<String, dynamic> field) => FormSchema.fromJson({
+          'sections': [
+            {
+              'key': 's',
+              'label': 'S',
+              'fields': [
+                {'key': 'x', 'label': 'X', 'required': true, ...field},
+              ],
+            },
+          ],
+        });
+
+    test('classificação dentro da escala', () {
+      final s = one({'type': 'rating', 'config': {'max': 4}});
+      expect(v.validate(s, {'x': 4}), isEmpty);
+      expect(v.validate(s, {'x': 5}), {'x': 'Valor inválido'});
+      expect(v.validate(s, {'x': 0}), {'x': 'Valor inválido'});
+    });
+
+    test('escala respeita limites (0–100 por omissão)', () {
+      final s = one({'type': 'slider'});
+      expect(v.validate(s, {'x': 75}), isEmpty);
+      expect(v.validate(s, {'x': 120}), {'x': 'Valor inválido'});
+    });
+
+    test('contador não aceita negativos nem acima do máximo', () {
+      final s = one({'type': 'counter', 'config': {'max': 10}});
+      expect(v.validate(s, {'x': 3}), isEmpty);
+      expect(v.validate(s, {'x': -1}), {'x': 'Valor inválido'});
+      expect(v.validate(s, {'x': 11}), {'x': 'Valor inválido'});
+    });
+
+    test('número com mínimo e máximo', () {
+      final s = one({'type': 'integer', 'config': {'min': 1, 'max': 50, 'unit': 'L'}});
+      expect(v.validate(s, {'x': 50}), isEmpty);
+      expect(v.validate(s, {'x': 51}), {'x': 'Valor inválido'});
+    });
+
+    test('telefone e email', () {
+      expect(v.validate(one({'type': 'phone'}), {'x': '+238 991 23 45'}), isEmpty);
+      expect(v.validate(one({'type': 'phone'}), {'x': 'abc'}), {'x': 'Valor inválido'});
+      expect(v.validate(one({'type': 'email'}), {'x': 'bar@mindelo.cv'}), isEmpty);
+      expect(v.validate(one({'type': 'email'}), {'x': 'bar@'}), {'x': 'Valor inválido'});
+    });
+
+    test('nota informativa não tem resposta nem é obrigatória', () {
+      final s = one({'type': 'note', 'help_text': 'Fotografe a etiqueta'});
+      expect(v.validate(s, {}), isEmpty);
+      expect(v.normalize(s, {'x': 'lixo'}), isEmpty);
+    });
+
+    test('opção ocultada continua válida em respostas antigas', () {
+      final s = one({
+        'type': 'single_select',
+        'options': [
+          {'value': 'a', 'label': 'A', 'hidden': true},
+          {'value': 'b', 'label': 'B'},
+        ],
+      });
+      expect(s.fields.first.options.first.hidden, isTrue);
+      expect(v.validate(s, {'x': 'a'}), isEmpty);
+    });
   });
 }

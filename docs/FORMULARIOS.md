@@ -1,6 +1,6 @@
 # Formulários por projeto
 
-Decisão de 2026-09-29. Implementação prevista no **M6**, junto com o painel administrativo.
+Decisão de 2026-09-29. Implementado no **M6** (painel: Projetos → projeto → separador *Formulário*).
 
 ## 1. Quando se define
 
@@ -42,23 +42,23 @@ Para não partir dados já recolhidos:
 
 Os tipos de pergunta pedidos pelo utilizador estão marcados com ●. Os restantes são propostas.
 
-| Tipo | No telemóvel | Configuração | Estado |
+| Tipo | No telemóvel | Configuração | Estado (✅ = no editor e na app) |
 |---|---|---|---|
-| ● Opção única | botões grandes (≤ 8 opções) ou lista | opções | existe (`single_select`) |
-| ● Opção múltipla | botões selecionáveis | opções, mín./máx. de escolhas | existe (`multi_select`) |
-| ● Texto | caixa de texto | curto / longo, máx. de caracteres | existe (`text`, `long_text`) |
-| ● Número | teclado numérico | inteiro / decimal, mín./máx., **unidade** (L, kg, m³) | existe (`integer`, `decimal`); falta unidade e limites |
-| ● Classificação | estrelas ou escala com etiquetas | 1–N (3 a 10), etiquetas opcionais (Mau … Bom) | **novo** (`rating`) |
-| ● Data | calendário | — | existe (`date`) |
-| Sim / Não | dois botões grandes | — | existe (`boolean`) |
-| Hora | relógio | — | existe (`time`) |
-| Percentagem / escala | barra deslizante 0–100 % | passo (ex: 25 %) | **novo** (`slider`), ex: nível de enchimento |
-| Contador | botões − / + grandes | mín./máx. | **novo** (`counter`), para contar com luvas |
-| Código de barras / QR | leitura pela câmara, ou escrever à mão | — | **novo** (`barcode`), ex: etiqueta do contentor |
-| Fotografia específica | botão "Fotografar" dentro da pergunta | obrigatória ou não, máx. de fotos | **novo na UI** (`photo`; o tipo já existe no servidor) |
-| Telefone | teclado telefónico, validação | — | **novo** (`phone`) |
-| Email | teclado de email, validação | — | **novo** (`email`) |
-| Nota informativa | texto de instrução, sem resposta | texto | **novo** (`note`) |
+| ● Opção única | botões grandes (≤ 8 opções) ou lista | opções | ✅ (`single_select`) |
+| ● Opção múltipla | botões selecionáveis | opções, mín./máx. de escolhas | ✅ (`multi_select`) |
+| ● Texto | caixa de texto | curto / longo, máx. de caracteres | ✅ (`text`, `long_text`) |
+| ● Número | teclado numérico | inteiro / decimal, mín./máx., **unidade** (L, kg, m³) | ✅ (`integer`, `decimal`) |
+| ● Classificação | estrelas ou escala com etiquetas | 1–N (3 a 10), etiquetas opcionais (Mau … Bom) | ✅ (`rating`) |
+| ● Data | calendário | — | ✅ (`date`) |
+| Sim / Não | dois botões grandes | — | ✅ (`boolean`) |
+| Hora | relógio | — | ✅ (`time`) |
+| Percentagem / escala | barra deslizante 0–100 % | passo (ex: 25 %) | ✅ (`slider`), ex: nível de enchimento |
+| Contador | botões − / + grandes | mín./máx. | ✅ (`counter`), para contar com luvas |
+| Código de barras / QR | leitura pela câmara, ou escrever à mão | — | ⏳ (`barcode`) — servidor pronto; falta leitor na app |
+| Fotografia específica | botão "Fotografar" dentro da pergunta | obrigatória ou não, máx. de fotos | ⏳ (`photo`) — falta captura dentro da pergunta na app |
+| Telefone | teclado telefónico, validação | — | ✅ (`phone`) |
+| Email | teclado de email, validação | — | ✅ (`email`) |
+| Nota informativa | texto de instrução, sem resposta | texto | ✅ (`note`) |
 
 Comum a todos os tipos: texto de ajuda, obrigatória, condição "mostrar se…" (ex: mostrar se "Tipo de local" = HORECA).
 

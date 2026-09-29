@@ -34,9 +34,12 @@ class FormSection {
 }
 
 class FieldOption {
-  const FieldOption(this.value, this.label);
+  const FieldOption(this.value, this.label, {this.hidden = false});
   final String value;
   final String label;
+
+  /// Retirada depois de haver respostas: não é oferecida em registos novos.
+  final bool hidden;
 }
 
 enum FieldType {
@@ -47,8 +50,14 @@ enum FieldType {
   boolean,
   singleSelect,
   multiSelect,
+  rating,
+  slider,
+  counter,
   date,
   time,
+  phone,
+  email,
+  note,
   photo,
   gps,
   unknown;
@@ -61,15 +70,21 @@ enum FieldType {
         'boolean' => boolean,
         'single_select' => singleSelect,
         'multi_select' => multiSelect,
+        'rating' => rating,
+        'slider' => slider,
+        'counter' => counter,
         'date' => date,
         'time' => time,
+        'phone' => phone,
+        'email' => email,
+        'note' => note,
         'photo' => photo,
         'gps' => gps,
         _ => unknown,
       };
 
-  /// Estes tipos vivem nas colunas do registo / tabela de fotos, não em form_data.
-  bool get storedOutsideFormData => this == photo || this == gps;
+  /// Estes tipos vivem nas colunas do registo / tabela de fotos, ou não têm resposta (nota).
+  bool get storedOutsideFormData => this == photo || this == gps || this == note;
 }
 
 class FormFieldDef {
@@ -79,6 +94,7 @@ class FormFieldDef {
     required this.type,
     required this.required,
     required this.options,
+    this.config = const {},
     this.showIf,
     this.helpText,
   });
@@ -88,8 +104,18 @@ class FormFieldDef {
   final FieldType type;
   final bool required;
   final List<FieldOption> options;
+
+  /// Configuração por tipo: min, max, step, unit, max_length, low_label, high_label.
+  final Map<String, dynamic> config;
   final Map<String, dynamic>? showIf;
   final String? helpText;
+
+  num? get min => config['min'] as num?;
+  num? get max => config['max'] as num?;
+  String? get unit => config['unit'] as String?;
+
+  /// Escala da classificação (1..N), 5 por omissão.
+  int get ratingMax => (config['max'] as num?)?.toInt() ?? 5;
 
   factory FormFieldDef.fromJson(Map<String, dynamic> j) => FormFieldDef(
         key: j['key'] as String,
@@ -97,8 +123,9 @@ class FormFieldDef {
         type: FieldType.parse(j['type'] as String?),
         required: j['required'] == true,
         options: ((j['options'] as List?) ?? const [])
-            .map((o) => FieldOption('${(o as Map)['value']}', '${o['label']}'))
+            .map((o) => FieldOption('${(o as Map)['value']}', '${o['label']}', hidden: o['hidden'] == true))
             .toList(),
+        config: (j['config'] as Map?)?.cast<String, dynamic>() ?? const {},
         showIf: (j['show_if'] as Map?)?.cast<String, dynamic>(),
         helpText: j['help_text'] as String?,
       );
@@ -134,12 +161,20 @@ class FormValidator {
         if (requireComplete && f.required) errors[f.key] = 'Obrigatório';
         continue;
       }
+      bool inRange(num n, num? min, num? max) => (min == null || n >= min) && (max == null || n <= max);
       final ok = switch (f.type) {
-        FieldType.integer => v is int,
-        FieldType.decimal => v is num,
+        FieldType.integer => v is int && inRange(v, f.min, f.max),
+        FieldType.counter => v is int && inRange(v, f.min ?? 0, f.max),
+        FieldType.decimal => v is num && inRange(v, f.min, f.max),
+        FieldType.slider => v is num && inRange(v, f.min ?? 0, f.max ?? 100),
+        FieldType.rating => v is int && inRange(v, 1, f.ratingMax),
         FieldType.boolean => v is bool,
         FieldType.singleSelect => f.options.any((o) => o.value == v),
         FieldType.multiSelect => v is List && v.every((x) => f.options.any((o) => o.value == x)),
+        FieldType.phone => v is String && RegExp(r'^\+?[0-9 ()\-]{6,20}$').hasMatch(v.trim()),
+        FieldType.email => v is String && RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim()),
+        FieldType.text || FieldType.longText =>
+          v is String && (f.config['max_length'] == null || v.length <= (f.config['max_length'] as num)),
         _ => true,
       };
       if (!ok) errors[f.key] = 'Valor inválido';

@@ -10,7 +10,9 @@ use App\Models\ProjectFormVersion;
  *
  * - campos ocultos pela lógica condicional são removidos (não são obrigatórios);
  * - chaves desconhecidas são descartadas;
- * - campos de tipo photo/gps não vivem em form_data.
+ * - campos de tipo photo/gps/note não vivem em form_data.
+ *
+ * Espelho: mobile/lib/core/forms/form_schema.dart (FormValidator).
  */
 class FormDataValidator
 {
@@ -66,17 +68,30 @@ class FormDataValidator
         // como número 120 (o PHP converte chaves numéricas), por isso comparamos como texto.
         $allowed = array_map('strval', array_column($field['options'] ?? [], 'value'));
         $str = fn ($x) => is_scalar($x) ? (string) $x : null;
+        $cfg = $field['config'] ?? [];
+        $inRange = fn ($n, $min, $max) => ($min === null || $n >= $min) && ($max === null || $n <= $max);
 
         return match ($type) {
-            FieldType::Text, FieldType::LongText => is_scalar($v) ? [true, trim((string) $v)] : [false, null],
-            FieldType::Integer => filter_var($v, FILTER_VALIDATE_INT) !== false ? [true, (int) $v] : [false, null],
-            FieldType::Decimal => is_numeric($v) ? [true, (float) $v] : [false, null],
+            FieldType::Text, FieldType::LongText => is_scalar($v)
+                && (! isset($cfg['max_length']) || mb_strlen((string) $v) <= $cfg['max_length'])
+                ? [true, trim((string) $v)] : [false, null],
+            FieldType::Integer, FieldType::Counter => filter_var($v, FILTER_VALIDATE_INT) !== false
+                && $inRange((int) $v, $cfg['min'] ?? ($type === FieldType::Counter ? 0 : null), $cfg['max'] ?? null)
+                ? [true, (int) $v] : [false, null],
+            FieldType::Decimal, FieldType::Slider => is_numeric($v)
+                && $inRange((float) $v, $cfg['min'] ?? ($type === FieldType::Slider ? 0 : null), $cfg['max'] ?? ($type === FieldType::Slider ? 100 : null))
+                ? [true, $v + 0] : [false, null],
+            FieldType::Rating => filter_var($v, FILTER_VALIDATE_INT) !== false && $inRange((int) $v, 1, $cfg['max'] ?? 5)
+                ? [true, (int) $v] : [false, null],
             FieldType::Boolean => is_bool($v) ? [true, $v] : [false, null],
             FieldType::SingleSelect => in_array($str($v), $allowed, true) ? [true, $str($v)] : [false, null],
             FieldType::MultiSelect => is_array($v) && array_diff(array_map($str, $v), $allowed) === []
                 ? [true, array_values(array_unique(array_map($str, $v)))] : [false, null],
             FieldType::Date => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? [true, $v] : [false, null],
             FieldType::Time => is_string($v) && preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $v) ? [true, $v] : [false, null],
+            FieldType::Phone => is_string($v) && preg_match('/^\+?[0-9 ()\-]{6,20}$/', trim($v)) ? [true, trim($v)] : [false, null],
+            FieldType::Email => is_string($v) && filter_var(trim($v), FILTER_VALIDATE_EMAIL) ? [true, mb_strtolower(trim($v))] : [false, null],
+            FieldType::Barcode => is_scalar($v) && trim((string) $v) !== '' ? [true, trim((string) $v)] : [false, null],
             default => [false, null],
         };
     }

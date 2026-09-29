@@ -4,6 +4,9 @@ return [
     // Disco das fotografias: 's3' (MinIO/AWS) ou 'local' para desenvolvimento sem S3.
     'photos_disk' => env('PHOTOS_DISK', 's3'),
 
+    // Fuso horário em que o painel mostra as datas (a base de dados guarda sempre UTC).
+    'display_timezone' => env('DISPLAY_TIMEZONE', 'Europe/Lisbon'),
+
     'sync' => [
         'push_batch_limit' => 50,
         'pull_page_size' => 500,

@@ -11,7 +11,7 @@ class ProjectFormField extends Model
 {
     protected $fillable = [
         'project_id', 'section_key', 'section_label', 'field_key', 'label', 'type',
-        'required', 'options', 'conditional_logic', 'help_text', 'order', 'active',
+        'required', 'options', 'config', 'conditional_logic', 'help_text', 'order', 'active',
     ];
 
     protected function casts(): array
@@ -20,6 +20,7 @@ class ProjectFormField extends Model
             'type' => FieldType::class,
             'required' => 'boolean',
             'options' => 'array',
+            'config' => 'array',
             'conditional_logic' => 'array',
             'active' => 'boolean',
         ];

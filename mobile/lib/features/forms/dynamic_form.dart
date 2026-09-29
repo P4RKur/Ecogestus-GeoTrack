@@ -37,7 +37,7 @@ class DynamicForm extends StatelessWidget {
 
     for (final section in schema.sections) {
       final visible = section.fields
-          .where((f) => !f.type.storedOutsideFormData && _validator.isVisible(f, data))
+          .where((f) => (!f.type.storedOutsideFormData || f.type == FieldType.note) && _validator.isVisible(f, data))
           .toList();
       if (visible.isEmpty) continue;
 
@@ -75,8 +75,19 @@ class _FieldInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = field.required ? '${field.label} *' : field.label;
 
+    // Opções ocultadas pelo administrador não se oferecem em registos novos (mas mantêm-se se já escolhidas).
+    bool offered(FieldOption o) =>
+        !o.hidden || value == o.value || ((value is List) && (value as List).contains(o.value));
+
     return switch (field.type) {
-      FieldType.text || FieldType.longText || FieldType.integer || FieldType.decimal => _TextInput(
+      FieldType.note => _NoteCard(title: field.label, body: field.helpText),
+      FieldType.text ||
+      FieldType.longText ||
+      FieldType.integer ||
+      FieldType.decimal ||
+      FieldType.phone ||
+      FieldType.email =>
+        _TextInput(
           key: ValueKey(field.key),
           field: field,
           label: label,
@@ -91,7 +102,7 @@ class _FieldInput extends StatelessWidget {
           child: switch (field.type) {
             FieldType.boolean => _BoolInput(value: value as bool?, onChanged: onChanged),
             FieldType.singleSelect => Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final o in field.options)
+                for (final o in field.options.where(offered))
                   ChoiceChip(
                     label: Text(o.label),
                     selected: value == o.value,
@@ -100,7 +111,7 @@ class _FieldInput extends StatelessWidget {
                   ),
               ]),
             FieldType.multiSelect => Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final o in field.options)
+                for (final o in field.options.where(offered))
                   FilterChip(
                     label: Text(o.label),
                     selected: (value as List?)?.contains(o.value) ?? false,
@@ -137,11 +148,154 @@ class _FieldInput extends StatelessWidget {
                 },
                 onClear: value == null ? null : () => onChanged(null),
               ),
+            FieldType.rating => _RatingInput(field: field, value: value as int?, onChanged: onChanged),
+            FieldType.slider => _SliderInput(field: field, value: value as num?, onChanged: onChanged),
+            FieldType.counter => _CounterInput(field: field, value: value as int?, onChanged: onChanged),
             FieldType.unknown => const _UpdateAppNotice(),
             _ => const SizedBox.shrink(),
           },
         ),
     };
+  }
+}
+
+/// Texto de instrução para o técnico, sem resposta.
+class _NoteCard extends StatelessWidget {
+  const _NoteCard({required this.title, this.body});
+
+  final String title;
+  final String? body;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.info_outline, color: scheme.onSecondaryContainer),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onSecondaryContainer)),
+            if (body != null) Text(body!, style: TextStyle(color: scheme.onSecondaryContainer)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Classificação 1..N com estrelas grandes (N configurável, 5 por omissão).
+class _RatingInput extends StatelessWidget {
+  const _RatingInput({required this.field, required this.value, required this.onChanged});
+
+  final FormFieldDef field;
+  final int? value;
+  final ValueChanged<Object?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final max = field.ratingMax;
+    final low = field.config['low_label'] as String?;
+    final high = field.config['high_label'] as String?;
+    final color = Theme.of(context).colorScheme.primary;
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(children: [
+        for (var i = 1; i <= max; i++)
+          IconButton(
+            iconSize: max > 7 ? 30 : 38,
+            visualDensity: VisualDensity.compact,
+            tooltip: '$i',
+            icon: Icon((value ?? 0) >= i ? Icons.star_rounded : Icons.star_outline_rounded, color: color),
+            // tocar outra vez na mesma estrela limpa a resposta
+            onPressed: () => onChanged(value == i ? null : i),
+          ),
+      ]),
+      if (low != null || high != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(children: [
+            Text(low ?? '', style: Theme.of(context).textTheme.bodySmall),
+            const Spacer(),
+            Text(high ?? '', style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
+    ]);
+  }
+}
+
+/// Percentagem / escala com barra deslizante (ex: nível de enchimento 0–100 %, passo 25).
+class _SliderInput extends StatelessWidget {
+  const _SliderInput({required this.field, required this.value, required this.onChanged});
+
+  final FormFieldDef field;
+  final num? value;
+  final ValueChanged<Object?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final min = (field.min ?? 0).toDouble();
+    final max = (field.max ?? 100).toDouble();
+    final step = (field.config['step'] as num?)?.toDouble();
+    final divisions = step != null && step > 0 ? ((max - min) / step).round() : null;
+    final unit = field.unit ?? '%';
+    String fmt(num v) => '${v % 1 == 0 ? v.toInt() : v.toStringAsFixed(1)} $unit';
+
+    return Row(children: [
+      Expanded(
+        child: Slider(
+          min: min,
+          max: max,
+          divisions: divisions,
+          value: (value ?? min).toDouble().clamp(min, max),
+          label: value == null ? null : fmt(value!),
+          onChanged: (v) => onChanged(step != null && step % 1 == 0 ? v.round() : double.parse(v.toStringAsFixed(2))),
+        ),
+      ),
+      SizedBox(
+        width: 72,
+        child: Text(value == null ? '—' : fmt(value!),
+            textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+      ),
+      if (value != null) IconButton(onPressed: () => onChanged(null), icon: const Icon(Icons.clear)),
+    ]);
+  }
+}
+
+/// Contador − / + com botões grandes (usável com luvas).
+class _CounterInput extends StatelessWidget {
+  const _CounterInput({required this.field, required this.value, required this.onChanged});
+
+  final FormFieldDef field;
+  final int? value;
+  final ValueChanged<Object?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final min = (field.min ?? 0).toInt();
+    final max = field.max?.toInt();
+    final v = value;
+
+    return Row(children: [
+      IconButton.filledTonal(
+        iconSize: 30,
+        onPressed: v == null || v <= min ? null : () => onChanged(v - 1),
+        icon: const Icon(Icons.remove),
+      ),
+      SizedBox(
+        width: 96,
+        child: Text(v == null ? '—' : '$v${field.unit != null ? ' ${field.unit}' : ''}',
+            textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+      ),
+      IconButton.filled(
+        iconSize: 30,
+        onPressed: max != null && (v ?? min) >= max ? null : () => onChanged(v == null ? min : v + 1),
+        icon: const Icon(Icons.add),
+      ),
+      if (v != null) IconButton(onPressed: () => onChanged(null), icon: const Icon(Icons.clear)),
+    ]);
   }
 }
 
@@ -290,11 +444,21 @@ class _TextInputState extends State<_TextInput> {
       keyboardType: switch (type) {
         FieldType.integer => TextInputType.number,
         FieldType.decimal => const TextInputType.numberWithOptions(decimal: true),
+        FieldType.phone => TextInputType.phone,
+        FieldType.email => TextInputType.emailAddress,
         FieldType.longText => TextInputType.multiline,
         _ => TextInputType.text,
       },
-      textCapitalization: numeric ? TextCapitalization.none : TextCapitalization.sentences,
-      decoration: InputDecoration(labelText: widget.label, helperText: widget.field.helpText, errorText: widget.error),
+      textCapitalization: numeric || type == FieldType.email || type == FieldType.phone
+          ? TextCapitalization.none
+          : TextCapitalization.sentences,
+      maxLength: (widget.field.config['max_length'] as num?)?.toInt(),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        helperText: widget.field.helpText,
+        errorText: widget.error,
+        suffixText: widget.field.unit,
+      ),
       onChanged: (s) => widget.onChanged(_parse(s)),
     );
   }

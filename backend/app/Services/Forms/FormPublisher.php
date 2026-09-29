@@ -27,9 +27,15 @@ class FormPublisher
                 'type' => $field->type->value,
                 'required' => $field->required,
                 'options' => $field->options === null ? null : array_map(
-                    fn ($o) => ['value' => (string) $o['value'], 'label' => (string) $o['label']],
+                    fn ($o) => array_filter([
+                        'value' => (string) $o['value'],
+                        'label' => (string) $o['label'],
+                        // opção retirada depois de haver respostas: a app deixa de a oferecer
+                        'hidden' => ! empty($o['hidden']) ?: null,
+                    ], fn ($x) => $x !== null),
                     $field->options,
                 ),
+                'config' => $field->config ?: null,
                 'show_if' => $field->conditional_logic,
                 'help_text' => $field->help_text,
             ], fn ($v) => $v !== null);

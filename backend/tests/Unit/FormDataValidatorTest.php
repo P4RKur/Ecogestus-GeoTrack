@@ -40,4 +40,30 @@ class FormDataValidatorTest extends TestCase
 
         $this->assertArrayHasKey('capacidade', $result['errors']);
     }
+
+    /** Mesmos casos que mobile/test/form_validator_test.dart ("tipos novos (M6)"). */
+    public function test_new_field_types_follow_the_same_rules_as_the_app(): void
+    {
+        $v = new FormDataValidator(new ConditionEvaluator);
+        $one = fn (array $field) => new ProjectFormVersion(['schema' => ['sections' => [['key' => 's', 'label' => 'S', 'fields' => [
+            ['key' => 'x', 'label' => 'X', 'required' => true] + $field,
+        ]]]]]);
+        $ok = fn (array $field, $value) => $v->validate($one($field), ['x' => $value])['errors'] === [];
+
+        $this->assertTrue($ok(['type' => 'rating', 'config' => ['max' => 4]], 4));
+        $this->assertFalse($ok(['type' => 'rating', 'config' => ['max' => 4]], 5));
+        $this->assertTrue($ok(['type' => 'slider'], 75));
+        $this->assertFalse($ok(['type' => 'slider'], 120));
+        $this->assertTrue($ok(['type' => 'counter', 'config' => ['max' => 10]], 3));
+        $this->assertFalse($ok(['type' => 'counter'], -1));
+        $this->assertFalse($ok(['type' => 'integer', 'config' => ['min' => 1, 'max' => 50]], 51));
+        $this->assertTrue($ok(['type' => 'phone'], '+238 991 23 45'));
+        $this->assertFalse($ok(['type' => 'phone'], 'abc'));
+        $this->assertTrue($ok(['type' => 'email'], 'bar@mindelo.cv'));
+        $this->assertFalse($ok(['type' => 'email'], 'bar@'));
+
+        $note = $v->validate($one(['type' => 'note']), ['x' => 'lixo']);
+        $this->assertSame([], $note['errors']);
+        $this->assertSame([], $note['data']);
+    }
 }

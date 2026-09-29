@@ -1,0 +1,226 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Enums\FieldType;
+use App\Enums\ProjectStatus;
+use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\ProjectMap;
+use App\Filament\Resources\Projects\Pages\CreateProject;
+use App\Filament\Resources\Projects\Pages\ListProjects;
+use App\Filament\Resources\Projects\Pages\ViewProject;
+use App\Filament\Resources\Projects\RelationManagers\FormFieldsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\MembersRelationManager;
+use App\Filament\Resources\Records\Pages\ListRecords;
+use App\Filament\Resources\Records\Pages\ViewRecord;
+use App\Filament\Resources\Users\Pages\ManageUsers;
+use App\Models\Project;
+use App\Models\Record;
+use App\Services\Projects\ProjectManager;
+use Filament\Actions\Testing\TestAction;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
+use Tests\Concerns\BuildsProjects;
+use Tests\TestCase;
+
+class AdminPanelTest extends TestCase
+{
+    use BuildsProjects, RefreshDatabase;
+
+    private $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        $this->admin = $this->admin();
+        $this->actingAs($this->admin);
+    }
+
+    public function test_technicians_cannot_open_the_panel(): void
+    {
+        $this->actingAs($this->technician())->get('/admin')->assertForbidden();
+    }
+
+    public function test_main_pages_render(): void
+    {
+        $project = $this->saoVicente([$this->technician()]);
+
+        Livewire::test(Dashboard::class)->assertOk();
+        Livewire::test(ListProjects::class)->assertOk()->assertSee($project->name);
+        Livewire::test(ViewProject::class, ['record' => $project->getRouteKey()])->assertOk()->assertSee('Bloqueado');
+        Livewire::test(ListRecords::class)->assertOk();
+        Livewire::test(ManageUsers::class)->assertOk();
+        Livewire::test(ProjectMap::class)->assertOk();
+    }
+
+    public function test_wizard_creates_draft_project_from_template_with_team(): void
+    {
+        $joao = $this->technician();
+
+        Livewire::test(CreateProject::class)
+            ->fillForm([
+                'name' => 'Faro — HORECA 2026',
+                'code_prefix' => 'fa',
+                'location' => 'Faro, Portugal',
+                'form_source' => 'contentores',
+                'technician_ids' => [$joao->id],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $p = Project::where('name', 'Faro — HORECA 2026')->firstOrFail();
+        $this->assertSame('FA', $p->code_prefix);
+        $this->assertSame(ProjectStatus::Draft, $p->status);
+        $this->assertSame($this->admin->id, $p->owner_id);
+        $this->assertGreaterThan(10, $p->formFields()->count());
+        $this->assertTrue($p->members()->whereKey($joao->id)->exists());
+    }
+
+    public function test_editor_creates_question_with_options_config_and_condition(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');
+
+        $rm = fn () => Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p, 'pageClass' => ViewProject::class]);
+
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Tem contentor?',
+            'type' => FieldType::Boolean->value,
+            'section_label' => 'Contentor',
+            'required' => true,
+        ])->assertHasNoFormErrors();
+
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Estado de conservação',
+            'type' => FieldType::Rating->value,
+            'section_label' => 'Contentor',
+            'config' => ['max' => 5, 'low_label' => 'Mau', 'high_label' => 'Novo'],
+            'show_if_field' => 'tem_contentor',
+            'show_if_op' => 'is',
+            'show_if_values' => ['true'],
+        ])->assertHasNoFormErrors();
+
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Capacidade',
+            'type' => FieldType::SingleSelect->value,
+            'section_label' => 'Contentor',
+            'options' => [['label' => '120 L', 'value' => '120'], ['label' => '240 L', 'value' => '']],
+        ])->assertHasNoFormErrors();
+
+        $rating = $p->formFields()->where('field_key', 'estado_de_conservacao')->firstOrFail();
+        $this->assertSame(FieldType::Rating, $rating->type);
+        $this->assertSame('contentor', $rating->section_key);
+        $this->assertEquals(['max' => 5, 'low_label' => 'Mau', 'high_label' => 'Novo'], $rating->config);
+        $this->assertEquals(['all' => [['field' => 'tem_contentor', 'op' => 'eq', 'value' => true]]], $rating->conditional_logic);
+
+        $cap = $p->formFields()->where('field_key', 'capacidade')->firstOrFail();
+        $this->assertSame(['120', '240_l'], array_column($cap->options, 'value'));
+
+        // ativar publica v1 com a configuração e a condição
+        app(ProjectManager::class)->activate($p->fresh(), $this->admin);
+        $schemaField = collect($p->fresh()->currentFormVersion->fields())->get('estado_de_conservacao');
+        $this->assertSame(5, $schemaField['config']['max']);
+        $this->assertTrue($schemaField['show_if']['all'][0]['value']);
+    }
+
+    public function test_editor_is_read_only_after_activation_until_owner_unlocks(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Maputo', 'code_prefix' => 'MP'], $this->admin, 'contentores');
+        app(ProjectManager::class)->activate($p, $this->admin);
+
+        Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p->fresh(), 'pageClass' => ViewProject::class])
+            ->assertActionHidden(TestAction::make('create')->table());
+
+        app(ProjectManager::class)->unlockForm($p->fresh(), $this->admin);
+
+        Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p->fresh(), 'pageClass' => ViewProject::class])
+            ->assertActionVisible(TestAction::make('create')->table());
+
+        // outro administrador continua sem poder editar
+        $this->actingAs($this->admin());
+        Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p->fresh(), 'pageClass' => ViewProject::class])
+            ->assertActionHidden(TestAction::make('create')->table());
+    }
+
+    public function test_published_question_type_cannot_change_in_editor(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Maputo', 'code_prefix' => 'MP'], $this->admin, 'contentores');
+        app(ProjectManager::class)->activate($p, $this->admin);
+        app(ProjectManager::class)->unlockForm($p->fresh(), $this->admin);
+        $field = $p->formFields()->where('field_key', 'contentor_estado')->firstOrFail();
+
+        $options = $field->options;
+        array_pop($options); // tentar apagar uma opção publicada
+
+        Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p->fresh(), 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('edit')->table($field), ['options' => $options]);
+
+        $this->assertCount(count($field->options), $field->fresh()->options);
+    }
+
+    public function test_view_project_activate_and_publish_actions(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'contentores');
+
+        Livewire::test(ViewProject::class, ['record' => $p->getRouteKey()])->callAction('activate');
+        $this->assertSame(ProjectStatus::Active, $p->fresh()->status);
+
+        Livewire::test(ViewProject::class, ['record' => $p->getRouteKey()])->callAction('unlockForm');
+        $this->assertNotNull($p->fresh()->form_unlocked_at);
+
+        $p->formFields()->create(['section_key' => 'x', 'section_label' => 'X', 'field_key' => 'nova', 'label' => 'Nova', 'type' => 'text', 'order' => 999]);
+
+        Livewire::test(ViewProject::class, ['record' => $p->getRouteKey()])
+            ->callAction('publishVersion', ['reason' => 'Pergunta em falta']);
+        $this->assertSame(2, $p->fresh()->currentFormVersion->version);
+    }
+
+    public function test_members_can_be_attached_with_role(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');
+        $maria = $this->technician();
+
+        Livewire::test(MembersRelationManager::class, ['ownerRecord' => $p, 'pageClass' => ViewProject::class])
+            ->callAction(TestAction::make('attach')->table(), ['recordId' => [$maria->id], 'role' => 'manager'])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('manager', $p->members()->whereKey($maria->id)->first()->pivot->role->value);
+    }
+
+    public function test_record_view_edit_answers_and_resolve_conflict(): void
+    {
+        $carlos = $this->technician();
+        $project = $this->saoVicente([$carlos]);
+        Sanctum::actingAs($carlos);
+        $payload = $this->recordPayload($project);
+        $this->postJson('/api/v1/sync/push', ['records' => [$payload]])->assertOk();
+        $record = Record::firstOrFail();
+
+        $this->actingAs($this->admin);
+        Livewire::test(ViewRecord::class, ['record' => $record->getRouteKey()])
+            ->assertOk()
+            ->assertSee('Mindelo')
+            ->callAction('editAnswers', ['answers' => ['localidade' => 'São Pedro', 'separa_vidro' => 0, 'contentor_existe' => 1] + $record->form_data])
+            ->assertHasNoFormErrors()
+            ->assertNotified('Respostas atualizadas.');
+
+        $record->refresh();
+        $this->assertSame('São Pedro', $record->form_data['localidade']);
+        $this->assertSame(2, $record->version);
+
+        Sanctum::actingAs($carlos);
+        $this->postJson('/api/v1/sync/push', ['records' => [
+            array_replace_recursive($payload, ['base_version' => 1, 'form_data' => ['localidade' => 'Técnico']]),
+        ]])->assertJsonPath('results.0.status', 'conflict');
+
+        $this->actingAs($this->admin);
+        $conflict = $record->fresh()->pendingConflicts()->firstOrFail();
+        Livewire::test(ViewRecord::class, ['record' => $record->getRouteKey()])
+            ->callAction('resolveConflict', ['revision_id' => $conflict->id, 'accept' => 'accept']);
+
+        $this->assertSame('Técnico', $record->fresh()->form_data['localidade']);
+        $this->assertFalse($record->fresh()->has_conflict);
+    }
+}
