@@ -149,3 +149,14 @@ class FormValidator {
 
   bool _isEmpty(Object? v) => v == null || (v is String && v.trim().isEmpty) || (v is List && v.isEmpty);
 }
+
+/// Troca as chaves técnicas numa mensagem de erro do servidor pelo nome da pergunta:
+/// "Dados inválidos: contentor_capacidade" → "Dados inválidos: Capacidade (L)".
+String humanSyncError(String error, FormSchema? schema) {
+  if (schema == null) return error;
+  var out = error;
+  for (final f in schema.fields) {
+    out = out.replaceAll(RegExp(r'\b' + RegExp.escape(f.key) + r'\b'), f.label);
+  }
+  return out;
+}

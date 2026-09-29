@@ -26,7 +26,10 @@ class FormPublisher
                 'label' => $field->label,
                 'type' => $field->type->value,
                 'required' => $field->required,
-                'options' => $field->options,
+                'options' => $field->options === null ? null : array_map(
+                    fn ($o) => ['value' => (string) $o['value'], 'label' => (string) $o['label']],
+                    $field->options,
+                ),
                 'show_if' => $field->conditional_logic,
                 'help_text' => $field->help_text,
             ], fn ($v) => $v !== null);

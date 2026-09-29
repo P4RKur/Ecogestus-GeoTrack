@@ -48,9 +48,10 @@ class AppDatabase extends _$AppDatabase {
     return q.watch();
   }
 
-  /// Registos que ainda não chegaram ao servidor (ou fotos por enviar).
+  /// Registos que ainda não estão no servidor: à espera de envio **ou recusados**.
+  /// (Um registo recusado continua "por sincronizar" — e as suas fotos também.)
   Stream<int> watchPendingCount({String? projectUuid}) {
-    final pending = records.syncState.equalsValue(SyncState.pending);
+    final pending = records.syncState.isInValues([SyncState.pending, SyncState.error]);
     final where = projectUuid == null ? pending : pending & records.projectUuid.equals(projectUuid);
     final count = records.uuid.count();
     return (selectOnly(records)

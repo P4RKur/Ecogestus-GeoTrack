@@ -69,7 +69,7 @@ class RecordDetailScreen extends ConsumerWidget {
             Text('${photos.length} fotografia(s)'),
             if (record.status == 'draft') const Text('Rascunho', style: TextStyle(fontWeight: FontWeight.w700)),
             if (record.syncState == SyncState.error && record.syncError != null)
-              Text(record.syncError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              Text(humanSyncError(record.syncError!, schema), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ]),
         ),
         if (record.latitude != null && record.longitude != null) ...[

@@ -13,7 +13,8 @@ class SaoVicenteContentoresForm
 {
     public static function fields(): array
     {
-        $opts = fn (array $pairs) => array_map(fn ($v, $l) => ['value' => $v, 'label' => $l], array_keys($pairs), $pairs);
+        // (string): o PHP converte chaves como '120' em inteiros; os valores das opções são sempre texto.
+        $opts = fn (array $pairs) => array_map(fn ($v, $l) => ['value' => (string) $v, 'label' => $l], array_keys($pairs), $pairs);
         $when = fn (string $field, string $op, mixed $value = null) => ['all' => [array_filter(
             ['field' => $field, 'op' => $op, 'value' => $value], fn ($v) => $v !== null)]];
 

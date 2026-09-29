@@ -26,12 +26,16 @@ class PushProgress {
 /// Ordem: registos (lotes de 50) → ficheiros das fotos. Uma foto só segue
 /// depois de o seu registo ter sido aceite pelo servidor.
 class PushService {
-  PushService(this._db, this._api, {required this.deviceId, this.onProgress});
+  PushService(this._db, this._api, {required this.deviceId, this.onProgress, this.retryErrors = false});
 
   final AppDatabase _db;
   final ApiClient _api;
   final String deviceId;
   final void Function(PushProgress)? onProgress;
+
+  /// Reenvia também registos recusados (ex: depois de uma correção no servidor).
+  /// Usado ao abrir a app e no "Sincronizar agora" — não em todos os ciclos.
+  final bool retryErrors;
 
   static const _batch = 50;
 
@@ -44,7 +48,9 @@ class PushService {
 
   Future<PushProgress> pushAll() async {
     final pendingRecords = await (_db.select(_db.records)
-          ..where((r) => r.syncState.equalsValue(SyncState.pending))
+          ..where((r) => retryErrors
+              ? r.syncState.isInValues([SyncState.pending, SyncState.error])
+              : r.syncState.equalsValue(SyncState.pending))
           ..orderBy([(r) => OrderingTerm.asc(r.clientCreatedAt)]))
         .get();
     final pendingPhotos = await _uploadablePhotos();
@@ -144,10 +150,11 @@ class PushService {
 
     if (status == 'rejected') {
       final errors = (result['errors'] as Map?)?.cast<String, dynamic>();
-      final detail = errors == null || errors.isEmpty ? '' : ' (${errors.keys.join(', ')})';
+      // As chaves são traduzidas para o nome da pergunta no ecrã (ver humanSyncError).
+      final detail = errors == null || errors.isEmpty ? '' : ': ${errors.keys.join(', ')}';
       await where.write(RecordsCompanion(
         syncState: const Value(SyncState.error),
-        syncError: Value('${result['message'] ?? 'Recusado pelo servidor'}$detail'),
+        syncError: Value('${(result['message'] as String? ?? 'Recusado pelo servidor').replaceAll(RegExp(r'\.$'), '')}$detail'),
       ));
       return;
     }

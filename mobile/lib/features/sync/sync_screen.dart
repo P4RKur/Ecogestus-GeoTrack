@@ -72,7 +72,7 @@ class SyncScreen extends ConsumerWidget {
           ],
           const SizedBox(height: 28),
           FilledButton.icon(
-            onPressed: running ? null : () => ref.read(syncProvider.notifier).syncNow(),
+            onPressed: running ? null : () => ref.read(syncProvider.notifier).syncNow(retryErrors: true),
             icon: const Icon(Icons.sync),
             label: const Text('SINCRONIZAR AGORA'),
           ),

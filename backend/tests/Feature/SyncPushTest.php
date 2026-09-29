@@ -125,6 +125,21 @@ class SyncPushTest extends TestCase
             ->assertJsonStructure(['results' => [['errors' => ['horeca_nome', 'horeca_tipo_atividade']]]]);
     }
 
+    /** Regressão do registo SV-CN-0002 recusado no telemóvel (enchimento/capacidade). */
+    public function test_numeric_option_values_from_the_app_are_accepted(): void
+    {
+        $carlos = $this->technician();
+        $project = $this->saoVicente([$carlos]);
+        Sanctum::actingAs($carlos);
+
+        $this->push($this->recordPayload($project, ['form_data' => [
+            'contentor_enchimento' => '50',
+            'contentor_capacidade' => '240',
+        ]]))->assertJsonPath('results.0.status', 'created');
+
+        $this->assertSame('240', Record::firstOrFail()->form_data['contentor_capacidade']);
+    }
+
     public function test_draft_records_skip_required_validation(): void
     {
         $carlos = $this->technician();

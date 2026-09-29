@@ -90,4 +90,10 @@ void main() {
     expect(v.validate(future, {}), {'assinatura': 'Atualize a aplicação para responder'});
     expect(v.validate(future, {}, requireComplete: false), isEmpty);
   });
+
+  test('erro do servidor mostra o nome da pergunta', () {
+    expect(humanSyncError('Dados inválidos: tipo_local, contentor_numero', schema),
+        'Dados inválidos: Tipo de local, Número');
+    expect(humanSyncError('Sem acesso a este projeto', null), 'Sem acesso a este projeto');
+  });
 }

@@ -147,6 +147,13 @@ final syncProvider = NotifierProvider<SyncController, SyncStatus>(SyncController
 class SyncController extends Notifier<SyncStatus> {
   Future<void>? _running;
   bool _again = false;
+  bool _retryErrors = false;
+
+  /// Nova tentativa após falha de rede/servidor (30 s → 1 → 2 → 5 min), mesmo sem
+  /// mudança de rede: uma resposta perdida em rede fraca não pode deixar dados presos.
+  Timer? _retry;
+  int _failures = 0;
+  static const _backoff = [Duration(seconds: 30), Duration(minutes: 1), Duration(minutes: 2), Duration(minutes: 5)];
 
   @override
   SyncStatus build() {
@@ -155,16 +162,17 @@ class SyncController extends Notifier<SyncStatus> {
     });
     final lifecycle = AppLifecycleListener(onResume: syncNow);
     final timer = Timer.periodic(const Duration(minutes: 5), (_) async {
-      if (await ref.read(databaseProvider).hasUnsyncedData()) syncNow();
+      if (await ref.read(databaseProvider).hasUnsyncedData()) syncNow(retryErrors: true);
     });
     ref.onDispose(() {
       sub.cancel();
       lifecycle.dispose();
       timer.cancel();
+      _retry?.cancel();
     });
 
     ref.listen(authProvider, (_, next) {
-      if (next.value != null) syncNow();
+      if (next.value != null) syncNow(retryErrors: true);
     }, fireImmediately: true);
 
     return const SyncStatus();
@@ -172,7 +180,8 @@ class SyncController extends Notifier<SyncStatus> {
 
   /// Se já houver um ciclo a decorrer, agenda outro logo a seguir
   /// (ex: registo guardado a meio de uma sincronização).
-  Future<void> syncNow() {
+  Future<void> syncNow({bool retryErrors = false}) {
+    _retryErrors |= retryErrors;
     if (_running != null) {
       _again = true;
       return _running!;
@@ -197,9 +206,12 @@ class SyncController extends Notifier<SyncStatus> {
     state = state.copyWith(phase: SyncPhase.running, stage: SyncStage.records);
     try {
       // 1. registos → 2. fotografias → 3. receber alterações (docs/API.md)
+      final retryErrors = _retryErrors;
+      _retryErrors = false;
       await PushService(
         db,
         api,
+        retryErrors: retryErrors,
         deviceId: await ref.read(sessionStoreProvider).deviceId(),
         onProgress: (p) => state = state.copyWith(
           phase: SyncPhase.running,
@@ -212,15 +224,32 @@ class SyncController extends Notifier<SyncStatus> {
       await PullService(db, api, userUuid: session.user.uuid).pullAll();
 
       state = state.copyWith(phase: SyncPhase.idle, lastSuccess: DateTime.now());
+      _failures = 0;
+      _retry?.cancel();
     } on UnauthorizedFailure {
       state = state.copyWith(phase: SyncPhase.failed, message: const UnauthorizedFailure().message);
       await ref.read(authProvider.notifier).sessionExpired();
     } on OfflineFailure {
-      // Normal no terreno: tenta de novo quando a rede voltar.
+      // Normal no terreno: tenta de novo quando a rede voltar (ou pelo temporizador).
       state = state.copyWith(phase: SyncPhase.idle);
+      await _scheduleRetry();
     } on ApiFailure catch (e) {
       state = state.copyWith(phase: SyncPhase.failed, message: e.message);
+      await _scheduleRetry();
+    } catch (e, st) {
+      // Nunca deixar a sincronização "presa" num estado de progresso por causa de um erro inesperado.
+      debugPrint('Sincronização falhou: $e\n$st');
+      state = state.copyWith(phase: SyncPhase.failed, message: 'Erro inesperado na sincronização. Tentaremos de novo.');
+      await _scheduleRetry();
     }
+  }
+
+  Future<void> _scheduleRetry() async {
+    if (!await ref.read(databaseProvider).hasUnsyncedData()) return;
+    final delay = _backoff[_failures.clamp(0, _backoff.length - 1)];
+    _failures++;
+    _retry?.cancel();
+    _retry = Timer(delay, () => syncNow(retryErrors: true));
   }
 }
 
