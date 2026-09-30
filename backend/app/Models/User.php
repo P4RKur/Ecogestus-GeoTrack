@@ -68,6 +68,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(Record::class);
     }
 
+    public function tracks(): HasMany
+    {
+        return $this->hasMany(Track::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === UserRole::Admin;

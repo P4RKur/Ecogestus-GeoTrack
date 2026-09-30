@@ -64,6 +64,9 @@ class ApiClient {
   Future<Map<String, dynamic>> push({required String deviceId, required List<Map<String, dynamic>> records}) =>
       _post('/sync/push', {'device_id': deviceId, 'records': records});
 
+  /// Um percurso finalizado (docs/PERCURSOS.md). Recusado → [ValidationFailure] com o motivo.
+  Future<Map<String, dynamic>> pushTrack(Map<String, dynamic> track) => _post('/tracks', track);
+
   /// Envia o ficheiro de uma foto (os metadados já seguiram no push).
   Future<PhotoUploadResult> uploadPhoto(String uuid, String path) async {
     try {

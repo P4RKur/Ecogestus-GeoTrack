@@ -99,3 +99,22 @@ Resposta:
 ### GET `/photos/{uuid}/url?thumb=1`
 
 URL temporário (30 min) para ver uma fotografia de outro técnico do mesmo projeto.
+
+## Percursos
+
+### POST `/tracks`
+
+Um percurso **finalizado** (ver [PERCURSOS.md](PERCURSOS.md)), enviado na sincronização depois das fotografias.
+Idempotente por `uuid`.
+
+```json
+{ "uuid": "…", "project_uuid": "…", "device_id": "…",
+  "started_at": "2026-10-02T08:00:00Z", "ended_at": "2026-10-02T12:10:00Z",
+  "points": [ { "t": "2026-10-02T08:00:04Z", "lat": 16.886, "lng": -24.988, "acc": 6, "alt": 32, "speed": 1.3 } ] }
+```
+
+| Código | `status` | Significado |
+|---|---|---|
+| 200 | `created` / `unchanged` | guardado (ou já existia); `stats` = estatísticas calculadas pelo servidor, que substituem as da app |
+| 422 | `rejected` (`reason`: `forbidden`, `project_closed`) | fica no telemóvel com o motivo, visível no detalhe do percurso |
+| 422 | erros de validação | pontos com coordenadas ou horas inválidas |

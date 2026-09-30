@@ -12,6 +12,8 @@ import '../features/records/record_detail_screen.dart';
 import '../features/records/record_edit_screen.dart';
 import '../features/records/records_list_screen.dart';
 import '../features/sync/sync_screen.dart';
+import '../features/tracks/track_detail_screen.dart';
+import '../features/tracks/tracks_screen.dart';
 import 'providers.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -36,6 +38,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/projects', builder: (_, _) => const MyProjectsScreen()),
       GoRoute(path: '/sync', builder: (_, _) => const SyncScreen()),
       GoRoute(path: '/capture/:uuid', builder: (_, s) => CaptureScreen(projectUuid: s.pathParameters['uuid']!)),
+      GoRoute(path: '/track/:uuid', builder: (_, s) => TrackDetailScreen(trackUuid: s.pathParameters['uuid']!)),
       GoRoute(
         path: '/record/:uuid',
         builder: (_, s) => RecordDetailScreen(recordUuid: s.pathParameters['uuid']!),
@@ -53,6 +56,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(path: 'map', builder: (_, s) => ProjectMapScreen(projectUuid: s.pathParameters['uuid']!)),
               GoRoute(path: 'records', builder: (_, s) => RecordsListScreen(projectUuid: s.pathParameters['uuid']!)),
+              GoRoute(path: 'percurso', builder: (_, s) => TracksScreen(projectUuid: s.pathParameters['uuid']!)),
             ],
           ),
         ],

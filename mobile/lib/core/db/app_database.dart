@@ -8,19 +8,34 @@ export 'tables.dart';
 part 'app_database.g.dart';
 
 /// Base de dados local: fonte de verdade da UI. A UI nunca espera pela rede.
-@DriftDatabase(tables: [Projects, FormVersions, Records, Photos, SyncCursors, KeyValues])
+@DriftDatabase(tables: [Projects, FormVersions, Records, Photos, SyncCursors, KeyValues, Tracks, TrackPoints])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'geotrack'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+          await _createTrackIndexes();
+        },
+        onUpgrade: (m, from, to) async {
+          // v2: percursos (docs/PERCURSOS.md)
+          if (from < 2) {
+            await m.createTable(tracks);
+            await m.createTable(trackPoints);
+            await _createTrackIndexes();
+          }
+        },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },
       );
+
+  Future<void> _createTrackIndexes() =>
+      customStatement('CREATE INDEX IF NOT EXISTS track_points_track ON track_points (track_uuid, recorded_at)');
 
   // ---------------------------------------------------------------- projetos
 
@@ -100,7 +115,12 @@ class AppDatabase extends _$AppDatabase {
       ..where((p) => p.uploaded.equals(false) & p.localPath.isNotNull())
       ..limit(1);
     if (projectUuid != null) photosQ.where((p) => p.projectUuid.equals(projectUuid));
-    return (await q.get()).isNotEmpty || (await photosQ.get()).isNotEmpty;
+    final tracksQ = select(tracks)
+      ..where((t) =>
+          t.status.equalsValue(TrackStatus.recording) | t.syncState.isNotValue(SyncState.synced.index))
+      ..limit(1);
+    if (projectUuid != null) tracksQ.where((t) => t.projectUuid.equals(projectUuid));
+    return (await q.get()).isNotEmpty || (await photosQ.get()).isNotEmpty || (await tracksQ.get()).isNotEmpty;
   }
 
   // ------------------------------------------------------------------ cursores

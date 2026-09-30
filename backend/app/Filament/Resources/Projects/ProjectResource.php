@@ -9,6 +9,7 @@ use App\Filament\Resources\Projects\Pages\ViewProject;
 use App\Filament\Resources\Projects\RelationManagers\FormFieldsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\MembersRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\RecordsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\TracksRelationManager;
 use App\Filament\Resources\Projects\Schemas\ProjectForm;
 use App\Filament\Resources\Projects\Schemas\ProjectInfolist;
 use App\Filament\Resources\Projects\Tables\ProjectsTable;
@@ -67,6 +68,7 @@ class ProjectResource extends Resource
             FormFieldsRelationManager::class,
             MembersRelationManager::class,
             RecordsRelationManager::class,
+            TracksRelationManager::class,
         ];
     }
 

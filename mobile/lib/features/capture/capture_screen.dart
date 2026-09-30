@@ -31,7 +31,7 @@ class CaptureScreen extends ConsumerStatefulWidget {
 
 class _CaptureScreenState extends ConsumerState<CaptureScreen> {
   final _recordUuid = const Uuid().v7();
-  final _gps = GpsService();
+  late final _gps = GpsService(ref.read(locationHubProvider));
   final _photos = <DraftPhoto>[];
 
   int _step = 0;

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\PhotoController;
 use App\Http\Controllers\Api\V1\SyncController;
+use App\Http\Controllers\Api\V1\TrackController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -19,5 +20,7 @@ Route::prefix('v1')->group(function () {
 
         Route::post('photos/{uuid}/file', [PhotoController::class, 'upload']);
         Route::get('photos/{uuid}/url', [PhotoController::class, 'url']);
+
+        Route::post('tracks', [TrackController::class, 'store']);
     });
 });

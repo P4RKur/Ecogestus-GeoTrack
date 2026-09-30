@@ -17,9 +17,10 @@ class SyncScreen extends ConsumerWidget {
     final status = ref.watch(syncProvider);
     final pendingRecords = ref.watch(pendingCountProvider(null)).value ?? 0;
     final pendingPhotos = ref.watch(pendingPhotosCountProvider).value ?? 0;
+    final pendingTracks = ref.watch(pendingTracksCountProvider).value ?? 0;
     final problems = ref.watch(syncProblemsProvider).value ?? const <Record>[];
     final running = status.phase == SyncPhase.running;
-    final allDone = pendingRecords == 0 && pendingPhotos == 0;
+    final allDone = pendingRecords == 0 && pendingPhotos == 0 && pendingTracks == 0;
     final t = Theme.of(context).textTheme;
     final last = status.lastSuccess;
     final p = status.progress;
@@ -28,6 +29,7 @@ class SyncScreen extends ConsumerWidget {
         ? switch (status.stage) {
             SyncStage.records => 'A enviar registos…',
             SyncStage.photos => 'A enviar fotografias…',
+            SyncStage.tracks => 'A enviar percursos…',
             _ => 'A receber atualizações…',
           }
         : (allDone ? 'Tudo sincronizado' : 'Por sincronizar');
@@ -49,6 +51,10 @@ class SyncScreen extends ConsumerWidget {
             _Count(value: running && p.recordsTotal > 0 ? '${p.recordsDone}/${p.recordsTotal}' : '$pendingRecords', label: 'registos'),
             const SizedBox(width: 32),
             _Count(value: running && p.photosTotal > 0 ? '${p.photosDone}/${p.photosTotal}' : '$pendingPhotos', label: 'fotografias'),
+            if (pendingTracks > 0 || p.tracksTotal > 0) ...[
+              const SizedBox(width: 32),
+              _Count(value: running && p.tracksTotal > 0 ? '${p.tracksDone}/${p.tracksTotal}' : '$pendingTracks', label: 'percursos'),
+            ],
           ]),
           if (running) ...[
             const SizedBox(height: 16),

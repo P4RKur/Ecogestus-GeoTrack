@@ -12,6 +12,9 @@ import '../core/auth/session.dart';
 import '../core/db/app_database.dart';
 import '../core/db/records_repository.dart';
 import '../core/forms/form_schema.dart';
+import '../core/db/tracks_repository.dart';
+import '../core/location/location_hub.dart';
+import '../core/tracking/tracking_controller.dart';
 import '../core/sync/pull_service.dart';
 import '../core/sync/push_service.dart';
 
@@ -24,6 +27,29 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 });
 
 final recordsRepositoryProvider = Provider<RecordsRepository>((ref) => RecordsRepository(ref.watch(databaseProvider)));
+
+/// Dono único do GPS (captura de registos + percurso em paralelo).
+final locationHubProvider = Provider<LocationHub>((ref) {
+  final hub = LocationHub();
+  ref.onDispose(hub.dispose);
+  return hub;
+});
+
+final tracksRepositoryProvider = Provider<TracksRepository>((ref) => TracksRepository(ref.watch(databaseProvider)));
+
+/// Percurso em curso (um de cada vez), vivo durante toda a sessão da app.
+final trackingProvider = NotifierProvider<TrackingController, TrackingState>(_AppTrackingController.new);
+
+class _AppTrackingController extends TrackingController {
+  @override
+  AppDatabase db() => ref.read(databaseProvider);
+
+  @override
+  LocationHub hub() => ref.read(locationHubProvider);
+
+  @override
+  void onFinished() => ref.read(syncProvider.notifier).syncNow();
+}
 
 final sessionStoreProvider = Provider<SessionStore>((_) => SessionStore());
 
@@ -106,7 +132,7 @@ class AuthController extends AsyncNotifier<Session?> {
 
 enum SyncPhase { idle, running, failed }
 
-enum SyncStage { records, photos, download }
+enum SyncStage { records, photos, tracks, download }
 
 class SyncStatus {
   const SyncStatus({
@@ -215,7 +241,9 @@ class SyncController extends Notifier<SyncStatus> {
         deviceId: await ref.read(sessionStoreProvider).deviceId(),
         onProgress: (p) => state = state.copyWith(
           phase: SyncPhase.running,
-          stage: p.recordsDone < p.recordsTotal ? SyncStage.records : SyncStage.photos,
+          stage: p.recordsDone < p.recordsTotal
+              ? SyncStage.records
+              : (p.photosDone < p.photosTotal || p.tracksTotal == 0 ? SyncStage.photos : SyncStage.tracks),
           progress: p,
         ),
       ).pushAll();
@@ -270,6 +298,16 @@ final pendingPhotosCountProvider =
     StreamProvider<int>((ref) => ref.watch(databaseProvider).watchPendingPhotosCount());
 
 final syncProblemsProvider = StreamProvider<List<Record>>((ref) => ref.watch(databaseProvider).watchSyncProblems());
+
+final activeTrackProvider = StreamProvider<Track?>((ref) => ref.watch(tracksRepositoryProvider).watchActive());
+
+final projectTracksProvider = StreamProvider.family<List<Track>, String>(
+    (ref, projectUuid) => ref.watch(tracksRepositoryProvider).watchFinished(projectUuid));
+
+final trackProvider =
+    StreamProvider.family<Track?, String>((ref, uuid) => ref.watch(tracksRepositoryProvider).watchTrack(uuid));
+
+final pendingTracksCountProvider = StreamProvider<int>((ref) => ref.watch(tracksRepositoryProvider).watchPendingCount());
 
 final todayCountProvider =
     StreamProvider.family<int, String>((ref, projectUuid) => ref.watch(databaseProvider).watchTodayCount(projectUuid));

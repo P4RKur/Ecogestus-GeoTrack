@@ -3706,6 +3706,1476 @@ class KeyValuesCompanion extends UpdateCompanion<KeyValue> {
   }
 }
 
+class $TracksTable extends Tracks with TableInfo<$TracksTable, Track> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TracksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _uuidMeta = const VerificationMeta('uuid');
+  @override
+  late final GeneratedColumn<String> uuid = GeneratedColumn<String>(
+    'uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _projectUuidMeta = const VerificationMeta(
+    'projectUuid',
+  );
+  @override
+  late final GeneratedColumn<String> projectUuid = GeneratedColumn<String>(
+    'project_uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userUuidMeta = const VerificationMeta(
+    'userUuid',
+  );
+  @override
+  late final GeneratedColumn<String> userUuid = GeneratedColumn<String>(
+    'user_uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endedAtMeta = const VerificationMeta(
+    'endedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> endedAt = GeneratedColumn<DateTime>(
+    'ended_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<TrackStatus, int> status =
+      GeneratedColumn<int>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<TrackStatus>($TracksTable.$converterstatus);
+  static const VerificationMeta _distanceMMeta = const VerificationMeta(
+    'distanceM',
+  );
+  @override
+  late final GeneratedColumn<double> distanceM = GeneratedColumn<double>(
+    'distance_m',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _durationSMeta = const VerificationMeta(
+    'durationS',
+  );
+  @override
+  late final GeneratedColumn<int> durationS = GeneratedColumn<int>(
+    'duration_s',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _movingSMeta = const VerificationMeta(
+    'movingS',
+  );
+  @override
+  late final GeneratedColumn<int> movingS = GeneratedColumn<int>(
+    'moving_s',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _stoppedSMeta = const VerificationMeta(
+    'stoppedS',
+  );
+  @override
+  late final GeneratedColumn<int> stoppedS = GeneratedColumn<int>(
+    'stopped_s',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _stopsMeta = const VerificationMeta('stops');
+  @override
+  late final GeneratedColumn<int> stops = GeneratedColumn<int>(
+    'stops',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _avgSpeedKmhMeta = const VerificationMeta(
+    'avgSpeedKmh',
+  );
+  @override
+  late final GeneratedColumn<double> avgSpeedKmh = GeneratedColumn<double>(
+    'avg_speed_kmh',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _avgMovingSpeedKmhMeta = const VerificationMeta(
+    'avgMovingSpeedKmh',
+  );
+  @override
+  late final GeneratedColumn<double> avgMovingSpeedKmh =
+      GeneratedColumn<double>(
+        'avg_moving_speed_kmh',
+        aliasedName,
+        false,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      );
+  static const VerificationMeta _pointsCountMeta = const VerificationMeta(
+    'pointsCount',
+  );
+  @override
+  late final GeneratedColumn<int> pointsCount = GeneratedColumn<int>(
+    'points_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _segmentsJsonMeta = const VerificationMeta(
+    'segmentsJson',
+  );
+  @override
+  late final GeneratedColumn<String> segmentsJson = GeneratedColumn<String>(
+    'segments_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SyncState, int> syncState =
+      GeneratedColumn<int>(
+        'sync_state',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<SyncState>($TracksTable.$convertersyncState);
+  static const VerificationMeta _syncErrorMeta = const VerificationMeta(
+    'syncError',
+  );
+  @override
+  late final GeneratedColumn<String> syncError = GeneratedColumn<String>(
+    'sync_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    uuid,
+    projectUuid,
+    userUuid,
+    startedAt,
+    endedAt,
+    status,
+    distanceM,
+    durationS,
+    movingS,
+    stoppedS,
+    stops,
+    avgSpeedKmh,
+    avgMovingSpeedKmh,
+    pointsCount,
+    segmentsJson,
+    syncState,
+    syncError,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'tracks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Track> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('uuid')) {
+      context.handle(
+        _uuidMeta,
+        uuid.isAcceptableOrUnknown(data['uuid']!, _uuidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_uuidMeta);
+    }
+    if (data.containsKey('project_uuid')) {
+      context.handle(
+        _projectUuidMeta,
+        projectUuid.isAcceptableOrUnknown(
+          data['project_uuid']!,
+          _projectUuidMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_projectUuidMeta);
+    }
+    if (data.containsKey('user_uuid')) {
+      context.handle(
+        _userUuidMeta,
+        userUuid.isAcceptableOrUnknown(data['user_uuid']!, _userUuidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userUuidMeta);
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('ended_at')) {
+      context.handle(
+        _endedAtMeta,
+        endedAt.isAcceptableOrUnknown(data['ended_at']!, _endedAtMeta),
+      );
+    }
+    if (data.containsKey('distance_m')) {
+      context.handle(
+        _distanceMMeta,
+        distanceM.isAcceptableOrUnknown(data['distance_m']!, _distanceMMeta),
+      );
+    }
+    if (data.containsKey('duration_s')) {
+      context.handle(
+        _durationSMeta,
+        durationS.isAcceptableOrUnknown(data['duration_s']!, _durationSMeta),
+      );
+    }
+    if (data.containsKey('moving_s')) {
+      context.handle(
+        _movingSMeta,
+        movingS.isAcceptableOrUnknown(data['moving_s']!, _movingSMeta),
+      );
+    }
+    if (data.containsKey('stopped_s')) {
+      context.handle(
+        _stoppedSMeta,
+        stoppedS.isAcceptableOrUnknown(data['stopped_s']!, _stoppedSMeta),
+      );
+    }
+    if (data.containsKey('stops')) {
+      context.handle(
+        _stopsMeta,
+        stops.isAcceptableOrUnknown(data['stops']!, _stopsMeta),
+      );
+    }
+    if (data.containsKey('avg_speed_kmh')) {
+      context.handle(
+        _avgSpeedKmhMeta,
+        avgSpeedKmh.isAcceptableOrUnknown(
+          data['avg_speed_kmh']!,
+          _avgSpeedKmhMeta,
+        ),
+      );
+    }
+    if (data.containsKey('avg_moving_speed_kmh')) {
+      context.handle(
+        _avgMovingSpeedKmhMeta,
+        avgMovingSpeedKmh.isAcceptableOrUnknown(
+          data['avg_moving_speed_kmh']!,
+          _avgMovingSpeedKmhMeta,
+        ),
+      );
+    }
+    if (data.containsKey('points_count')) {
+      context.handle(
+        _pointsCountMeta,
+        pointsCount.isAcceptableOrUnknown(
+          data['points_count']!,
+          _pointsCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('segments_json')) {
+      context.handle(
+        _segmentsJsonMeta,
+        segmentsJson.isAcceptableOrUnknown(
+          data['segments_json']!,
+          _segmentsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sync_error')) {
+      context.handle(
+        _syncErrorMeta,
+        syncError.isAcceptableOrUnknown(data['sync_error']!, _syncErrorMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {uuid};
+  @override
+  Track map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Track(
+      uuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uuid'],
+      )!,
+      projectUuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}project_uuid'],
+      )!,
+      userUuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_uuid'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      endedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ended_at'],
+      ),
+      status: $TracksTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      distanceM: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}distance_m'],
+      )!,
+      durationS: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_s'],
+      )!,
+      movingS: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}moving_s'],
+      )!,
+      stoppedS: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stopped_s'],
+      )!,
+      stops: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stops'],
+      )!,
+      avgSpeedKmh: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}avg_speed_kmh'],
+      )!,
+      avgMovingSpeedKmh: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}avg_moving_speed_kmh'],
+      )!,
+      pointsCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}points_count'],
+      )!,
+      segmentsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}segments_json'],
+      )!,
+      syncState: $TracksTable.$convertersyncState.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}sync_state'],
+        )!,
+      ),
+      syncError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_error'],
+      ),
+    );
+  }
+
+  @override
+  $TracksTable createAlias(String alias) {
+    return $TracksTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<TrackStatus, int, int> $converterstatus =
+      const EnumIndexConverter<TrackStatus>(TrackStatus.values);
+  static JsonTypeConverter2<SyncState, int, int> $convertersyncState =
+      const EnumIndexConverter<SyncState>(SyncState.values);
+}
+
+class Track extends DataClass implements Insertable<Track> {
+  final String uuid;
+  final String projectUuid;
+  final String userUuid;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final TrackStatus status;
+  final double distanceM;
+  final int durationS;
+  final int movingS;
+  final int stoppedS;
+  final int stops;
+  final double avgSpeedKmh;
+  final double avgMovingSpeedKmh;
+  final int pointsCount;
+
+  /// Segmentos movimento/parado (JSON), para o detalhe sem rede.
+  final String segmentsJson;
+  final SyncState syncState;
+  final String? syncError;
+  const Track({
+    required this.uuid,
+    required this.projectUuid,
+    required this.userUuid,
+    required this.startedAt,
+    this.endedAt,
+    required this.status,
+    required this.distanceM,
+    required this.durationS,
+    required this.movingS,
+    required this.stoppedS,
+    required this.stops,
+    required this.avgSpeedKmh,
+    required this.avgMovingSpeedKmh,
+    required this.pointsCount,
+    required this.segmentsJson,
+    required this.syncState,
+    this.syncError,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['uuid'] = Variable<String>(uuid);
+    map['project_uuid'] = Variable<String>(projectUuid);
+    map['user_uuid'] = Variable<String>(userUuid);
+    map['started_at'] = Variable<DateTime>(startedAt);
+    if (!nullToAbsent || endedAt != null) {
+      map['ended_at'] = Variable<DateTime>(endedAt);
+    }
+    {
+      map['status'] = Variable<int>(
+        $TracksTable.$converterstatus.toSql(status),
+      );
+    }
+    map['distance_m'] = Variable<double>(distanceM);
+    map['duration_s'] = Variable<int>(durationS);
+    map['moving_s'] = Variable<int>(movingS);
+    map['stopped_s'] = Variable<int>(stoppedS);
+    map['stops'] = Variable<int>(stops);
+    map['avg_speed_kmh'] = Variable<double>(avgSpeedKmh);
+    map['avg_moving_speed_kmh'] = Variable<double>(avgMovingSpeedKmh);
+    map['points_count'] = Variable<int>(pointsCount);
+    map['segments_json'] = Variable<String>(segmentsJson);
+    {
+      map['sync_state'] = Variable<int>(
+        $TracksTable.$convertersyncState.toSql(syncState),
+      );
+    }
+    if (!nullToAbsent || syncError != null) {
+      map['sync_error'] = Variable<String>(syncError);
+    }
+    return map;
+  }
+
+  TracksCompanion toCompanion(bool nullToAbsent) {
+    return TracksCompanion(
+      uuid: Value(uuid),
+      projectUuid: Value(projectUuid),
+      userUuid: Value(userUuid),
+      startedAt: Value(startedAt),
+      endedAt: endedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endedAt),
+      status: Value(status),
+      distanceM: Value(distanceM),
+      durationS: Value(durationS),
+      movingS: Value(movingS),
+      stoppedS: Value(stoppedS),
+      stops: Value(stops),
+      avgSpeedKmh: Value(avgSpeedKmh),
+      avgMovingSpeedKmh: Value(avgMovingSpeedKmh),
+      pointsCount: Value(pointsCount),
+      segmentsJson: Value(segmentsJson),
+      syncState: Value(syncState),
+      syncError: syncError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncError),
+    );
+  }
+
+  factory Track.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Track(
+      uuid: serializer.fromJson<String>(json['uuid']),
+      projectUuid: serializer.fromJson<String>(json['projectUuid']),
+      userUuid: serializer.fromJson<String>(json['userUuid']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      endedAt: serializer.fromJson<DateTime?>(json['endedAt']),
+      status: $TracksTable.$converterstatus.fromJson(
+        serializer.fromJson<int>(json['status']),
+      ),
+      distanceM: serializer.fromJson<double>(json['distanceM']),
+      durationS: serializer.fromJson<int>(json['durationS']),
+      movingS: serializer.fromJson<int>(json['movingS']),
+      stoppedS: serializer.fromJson<int>(json['stoppedS']),
+      stops: serializer.fromJson<int>(json['stops']),
+      avgSpeedKmh: serializer.fromJson<double>(json['avgSpeedKmh']),
+      avgMovingSpeedKmh: serializer.fromJson<double>(json['avgMovingSpeedKmh']),
+      pointsCount: serializer.fromJson<int>(json['pointsCount']),
+      segmentsJson: serializer.fromJson<String>(json['segmentsJson']),
+      syncState: $TracksTable.$convertersyncState.fromJson(
+        serializer.fromJson<int>(json['syncState']),
+      ),
+      syncError: serializer.fromJson<String?>(json['syncError']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'uuid': serializer.toJson<String>(uuid),
+      'projectUuid': serializer.toJson<String>(projectUuid),
+      'userUuid': serializer.toJson<String>(userUuid),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'endedAt': serializer.toJson<DateTime?>(endedAt),
+      'status': serializer.toJson<int>(
+        $TracksTable.$converterstatus.toJson(status),
+      ),
+      'distanceM': serializer.toJson<double>(distanceM),
+      'durationS': serializer.toJson<int>(durationS),
+      'movingS': serializer.toJson<int>(movingS),
+      'stoppedS': serializer.toJson<int>(stoppedS),
+      'stops': serializer.toJson<int>(stops),
+      'avgSpeedKmh': serializer.toJson<double>(avgSpeedKmh),
+      'avgMovingSpeedKmh': serializer.toJson<double>(avgMovingSpeedKmh),
+      'pointsCount': serializer.toJson<int>(pointsCount),
+      'segmentsJson': serializer.toJson<String>(segmentsJson),
+      'syncState': serializer.toJson<int>(
+        $TracksTable.$convertersyncState.toJson(syncState),
+      ),
+      'syncError': serializer.toJson<String?>(syncError),
+    };
+  }
+
+  Track copyWith({
+    String? uuid,
+    String? projectUuid,
+    String? userUuid,
+    DateTime? startedAt,
+    Value<DateTime?> endedAt = const Value.absent(),
+    TrackStatus? status,
+    double? distanceM,
+    int? durationS,
+    int? movingS,
+    int? stoppedS,
+    int? stops,
+    double? avgSpeedKmh,
+    double? avgMovingSpeedKmh,
+    int? pointsCount,
+    String? segmentsJson,
+    SyncState? syncState,
+    Value<String?> syncError = const Value.absent(),
+  }) => Track(
+    uuid: uuid ?? this.uuid,
+    projectUuid: projectUuid ?? this.projectUuid,
+    userUuid: userUuid ?? this.userUuid,
+    startedAt: startedAt ?? this.startedAt,
+    endedAt: endedAt.present ? endedAt.value : this.endedAt,
+    status: status ?? this.status,
+    distanceM: distanceM ?? this.distanceM,
+    durationS: durationS ?? this.durationS,
+    movingS: movingS ?? this.movingS,
+    stoppedS: stoppedS ?? this.stoppedS,
+    stops: stops ?? this.stops,
+    avgSpeedKmh: avgSpeedKmh ?? this.avgSpeedKmh,
+    avgMovingSpeedKmh: avgMovingSpeedKmh ?? this.avgMovingSpeedKmh,
+    pointsCount: pointsCount ?? this.pointsCount,
+    segmentsJson: segmentsJson ?? this.segmentsJson,
+    syncState: syncState ?? this.syncState,
+    syncError: syncError.present ? syncError.value : this.syncError,
+  );
+  Track copyWithCompanion(TracksCompanion data) {
+    return Track(
+      uuid: data.uuid.present ? data.uuid.value : this.uuid,
+      projectUuid: data.projectUuid.present
+          ? data.projectUuid.value
+          : this.projectUuid,
+      userUuid: data.userUuid.present ? data.userUuid.value : this.userUuid,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
+      status: data.status.present ? data.status.value : this.status,
+      distanceM: data.distanceM.present ? data.distanceM.value : this.distanceM,
+      durationS: data.durationS.present ? data.durationS.value : this.durationS,
+      movingS: data.movingS.present ? data.movingS.value : this.movingS,
+      stoppedS: data.stoppedS.present ? data.stoppedS.value : this.stoppedS,
+      stops: data.stops.present ? data.stops.value : this.stops,
+      avgSpeedKmh: data.avgSpeedKmh.present
+          ? data.avgSpeedKmh.value
+          : this.avgSpeedKmh,
+      avgMovingSpeedKmh: data.avgMovingSpeedKmh.present
+          ? data.avgMovingSpeedKmh.value
+          : this.avgMovingSpeedKmh,
+      pointsCount: data.pointsCount.present
+          ? data.pointsCount.value
+          : this.pointsCount,
+      segmentsJson: data.segmentsJson.present
+          ? data.segmentsJson.value
+          : this.segmentsJson,
+      syncState: data.syncState.present ? data.syncState.value : this.syncState,
+      syncError: data.syncError.present ? data.syncError.value : this.syncError,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Track(')
+          ..write('uuid: $uuid, ')
+          ..write('projectUuid: $projectUuid, ')
+          ..write('userUuid: $userUuid, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('status: $status, ')
+          ..write('distanceM: $distanceM, ')
+          ..write('durationS: $durationS, ')
+          ..write('movingS: $movingS, ')
+          ..write('stoppedS: $stoppedS, ')
+          ..write('stops: $stops, ')
+          ..write('avgSpeedKmh: $avgSpeedKmh, ')
+          ..write('avgMovingSpeedKmh: $avgMovingSpeedKmh, ')
+          ..write('pointsCount: $pointsCount, ')
+          ..write('segmentsJson: $segmentsJson, ')
+          ..write('syncState: $syncState, ')
+          ..write('syncError: $syncError')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    uuid,
+    projectUuid,
+    userUuid,
+    startedAt,
+    endedAt,
+    status,
+    distanceM,
+    durationS,
+    movingS,
+    stoppedS,
+    stops,
+    avgSpeedKmh,
+    avgMovingSpeedKmh,
+    pointsCount,
+    segmentsJson,
+    syncState,
+    syncError,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Track &&
+          other.uuid == this.uuid &&
+          other.projectUuid == this.projectUuid &&
+          other.userUuid == this.userUuid &&
+          other.startedAt == this.startedAt &&
+          other.endedAt == this.endedAt &&
+          other.status == this.status &&
+          other.distanceM == this.distanceM &&
+          other.durationS == this.durationS &&
+          other.movingS == this.movingS &&
+          other.stoppedS == this.stoppedS &&
+          other.stops == this.stops &&
+          other.avgSpeedKmh == this.avgSpeedKmh &&
+          other.avgMovingSpeedKmh == this.avgMovingSpeedKmh &&
+          other.pointsCount == this.pointsCount &&
+          other.segmentsJson == this.segmentsJson &&
+          other.syncState == this.syncState &&
+          other.syncError == this.syncError);
+}
+
+class TracksCompanion extends UpdateCompanion<Track> {
+  final Value<String> uuid;
+  final Value<String> projectUuid;
+  final Value<String> userUuid;
+  final Value<DateTime> startedAt;
+  final Value<DateTime?> endedAt;
+  final Value<TrackStatus> status;
+  final Value<double> distanceM;
+  final Value<int> durationS;
+  final Value<int> movingS;
+  final Value<int> stoppedS;
+  final Value<int> stops;
+  final Value<double> avgSpeedKmh;
+  final Value<double> avgMovingSpeedKmh;
+  final Value<int> pointsCount;
+  final Value<String> segmentsJson;
+  final Value<SyncState> syncState;
+  final Value<String?> syncError;
+  final Value<int> rowid;
+  const TracksCompanion({
+    this.uuid = const Value.absent(),
+    this.projectUuid = const Value.absent(),
+    this.userUuid = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.endedAt = const Value.absent(),
+    this.status = const Value.absent(),
+    this.distanceM = const Value.absent(),
+    this.durationS = const Value.absent(),
+    this.movingS = const Value.absent(),
+    this.stoppedS = const Value.absent(),
+    this.stops = const Value.absent(),
+    this.avgSpeedKmh = const Value.absent(),
+    this.avgMovingSpeedKmh = const Value.absent(),
+    this.pointsCount = const Value.absent(),
+    this.segmentsJson = const Value.absent(),
+    this.syncState = const Value.absent(),
+    this.syncError = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TracksCompanion.insert({
+    required String uuid,
+    required String projectUuid,
+    required String userUuid,
+    required DateTime startedAt,
+    this.endedAt = const Value.absent(),
+    required TrackStatus status,
+    this.distanceM = const Value.absent(),
+    this.durationS = const Value.absent(),
+    this.movingS = const Value.absent(),
+    this.stoppedS = const Value.absent(),
+    this.stops = const Value.absent(),
+    this.avgSpeedKmh = const Value.absent(),
+    this.avgMovingSpeedKmh = const Value.absent(),
+    this.pointsCount = const Value.absent(),
+    this.segmentsJson = const Value.absent(),
+    required SyncState syncState,
+    this.syncError = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : uuid = Value(uuid),
+       projectUuid = Value(projectUuid),
+       userUuid = Value(userUuid),
+       startedAt = Value(startedAt),
+       status = Value(status),
+       syncState = Value(syncState);
+  static Insertable<Track> custom({
+    Expression<String>? uuid,
+    Expression<String>? projectUuid,
+    Expression<String>? userUuid,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? endedAt,
+    Expression<int>? status,
+    Expression<double>? distanceM,
+    Expression<int>? durationS,
+    Expression<int>? movingS,
+    Expression<int>? stoppedS,
+    Expression<int>? stops,
+    Expression<double>? avgSpeedKmh,
+    Expression<double>? avgMovingSpeedKmh,
+    Expression<int>? pointsCount,
+    Expression<String>? segmentsJson,
+    Expression<int>? syncState,
+    Expression<String>? syncError,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (uuid != null) 'uuid': uuid,
+      if (projectUuid != null) 'project_uuid': projectUuid,
+      if (userUuid != null) 'user_uuid': userUuid,
+      if (startedAt != null) 'started_at': startedAt,
+      if (endedAt != null) 'ended_at': endedAt,
+      if (status != null) 'status': status,
+      if (distanceM != null) 'distance_m': distanceM,
+      if (durationS != null) 'duration_s': durationS,
+      if (movingS != null) 'moving_s': movingS,
+      if (stoppedS != null) 'stopped_s': stoppedS,
+      if (stops != null) 'stops': stops,
+      if (avgSpeedKmh != null) 'avg_speed_kmh': avgSpeedKmh,
+      if (avgMovingSpeedKmh != null) 'avg_moving_speed_kmh': avgMovingSpeedKmh,
+      if (pointsCount != null) 'points_count': pointsCount,
+      if (segmentsJson != null) 'segments_json': segmentsJson,
+      if (syncState != null) 'sync_state': syncState,
+      if (syncError != null) 'sync_error': syncError,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TracksCompanion copyWith({
+    Value<String>? uuid,
+    Value<String>? projectUuid,
+    Value<String>? userUuid,
+    Value<DateTime>? startedAt,
+    Value<DateTime?>? endedAt,
+    Value<TrackStatus>? status,
+    Value<double>? distanceM,
+    Value<int>? durationS,
+    Value<int>? movingS,
+    Value<int>? stoppedS,
+    Value<int>? stops,
+    Value<double>? avgSpeedKmh,
+    Value<double>? avgMovingSpeedKmh,
+    Value<int>? pointsCount,
+    Value<String>? segmentsJson,
+    Value<SyncState>? syncState,
+    Value<String?>? syncError,
+    Value<int>? rowid,
+  }) {
+    return TracksCompanion(
+      uuid: uuid ?? this.uuid,
+      projectUuid: projectUuid ?? this.projectUuid,
+      userUuid: userUuid ?? this.userUuid,
+      startedAt: startedAt ?? this.startedAt,
+      endedAt: endedAt ?? this.endedAt,
+      status: status ?? this.status,
+      distanceM: distanceM ?? this.distanceM,
+      durationS: durationS ?? this.durationS,
+      movingS: movingS ?? this.movingS,
+      stoppedS: stoppedS ?? this.stoppedS,
+      stops: stops ?? this.stops,
+      avgSpeedKmh: avgSpeedKmh ?? this.avgSpeedKmh,
+      avgMovingSpeedKmh: avgMovingSpeedKmh ?? this.avgMovingSpeedKmh,
+      pointsCount: pointsCount ?? this.pointsCount,
+      segmentsJson: segmentsJson ?? this.segmentsJson,
+      syncState: syncState ?? this.syncState,
+      syncError: syncError ?? this.syncError,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (uuid.present) {
+      map['uuid'] = Variable<String>(uuid.value);
+    }
+    if (projectUuid.present) {
+      map['project_uuid'] = Variable<String>(projectUuid.value);
+    }
+    if (userUuid.present) {
+      map['user_uuid'] = Variable<String>(userUuid.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (endedAt.present) {
+      map['ended_at'] = Variable<DateTime>(endedAt.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<int>(
+        $TracksTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (distanceM.present) {
+      map['distance_m'] = Variable<double>(distanceM.value);
+    }
+    if (durationS.present) {
+      map['duration_s'] = Variable<int>(durationS.value);
+    }
+    if (movingS.present) {
+      map['moving_s'] = Variable<int>(movingS.value);
+    }
+    if (stoppedS.present) {
+      map['stopped_s'] = Variable<int>(stoppedS.value);
+    }
+    if (stops.present) {
+      map['stops'] = Variable<int>(stops.value);
+    }
+    if (avgSpeedKmh.present) {
+      map['avg_speed_kmh'] = Variable<double>(avgSpeedKmh.value);
+    }
+    if (avgMovingSpeedKmh.present) {
+      map['avg_moving_speed_kmh'] = Variable<double>(avgMovingSpeedKmh.value);
+    }
+    if (pointsCount.present) {
+      map['points_count'] = Variable<int>(pointsCount.value);
+    }
+    if (segmentsJson.present) {
+      map['segments_json'] = Variable<String>(segmentsJson.value);
+    }
+    if (syncState.present) {
+      map['sync_state'] = Variable<int>(
+        $TracksTable.$convertersyncState.toSql(syncState.value),
+      );
+    }
+    if (syncError.present) {
+      map['sync_error'] = Variable<String>(syncError.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TracksCompanion(')
+          ..write('uuid: $uuid, ')
+          ..write('projectUuid: $projectUuid, ')
+          ..write('userUuid: $userUuid, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('status: $status, ')
+          ..write('distanceM: $distanceM, ')
+          ..write('durationS: $durationS, ')
+          ..write('movingS: $movingS, ')
+          ..write('stoppedS: $stoppedS, ')
+          ..write('stops: $stops, ')
+          ..write('avgSpeedKmh: $avgSpeedKmh, ')
+          ..write('avgMovingSpeedKmh: $avgMovingSpeedKmh, ')
+          ..write('pointsCount: $pointsCount, ')
+          ..write('segmentsJson: $segmentsJson, ')
+          ..write('syncState: $syncState, ')
+          ..write('syncError: $syncError, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TrackPointsTable extends TrackPoints
+    with TableInfo<$TrackPointsTable, TrackPoint> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TrackPointsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _trackUuidMeta = const VerificationMeta(
+    'trackUuid',
+  );
+  @override
+  late final GeneratedColumn<String> trackUuid = GeneratedColumn<String>(
+    'track_uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _recordedAtMeta = const VerificationMeta(
+    'recordedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> recordedAt = GeneratedColumn<DateTime>(
+    'recorded_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _latitudeMeta = const VerificationMeta(
+    'latitude',
+  );
+  @override
+  late final GeneratedColumn<double> latitude = GeneratedColumn<double>(
+    'latitude',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _longitudeMeta = const VerificationMeta(
+    'longitude',
+  );
+  @override
+  late final GeneratedColumn<double> longitude = GeneratedColumn<double>(
+    'longitude',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accuracyMeta = const VerificationMeta(
+    'accuracy',
+  );
+  @override
+  late final GeneratedColumn<double> accuracy = GeneratedColumn<double>(
+    'accuracy',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _altitudeMeta = const VerificationMeta(
+    'altitude',
+  );
+  @override
+  late final GeneratedColumn<double> altitude = GeneratedColumn<double>(
+    'altitude',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _speedMeta = const VerificationMeta('speed');
+  @override
+  late final GeneratedColumn<double> speed = GeneratedColumn<double>(
+    'speed',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    trackUuid,
+    recordedAt,
+    latitude,
+    longitude,
+    accuracy,
+    altitude,
+    speed,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'track_points';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TrackPoint> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('track_uuid')) {
+      context.handle(
+        _trackUuidMeta,
+        trackUuid.isAcceptableOrUnknown(data['track_uuid']!, _trackUuidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trackUuidMeta);
+    }
+    if (data.containsKey('recorded_at')) {
+      context.handle(
+        _recordedAtMeta,
+        recordedAt.isAcceptableOrUnknown(data['recorded_at']!, _recordedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recordedAtMeta);
+    }
+    if (data.containsKey('latitude')) {
+      context.handle(
+        _latitudeMeta,
+        latitude.isAcceptableOrUnknown(data['latitude']!, _latitudeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_latitudeMeta);
+    }
+    if (data.containsKey('longitude')) {
+      context.handle(
+        _longitudeMeta,
+        longitude.isAcceptableOrUnknown(data['longitude']!, _longitudeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_longitudeMeta);
+    }
+    if (data.containsKey('accuracy')) {
+      context.handle(
+        _accuracyMeta,
+        accuracy.isAcceptableOrUnknown(data['accuracy']!, _accuracyMeta),
+      );
+    }
+    if (data.containsKey('altitude')) {
+      context.handle(
+        _altitudeMeta,
+        altitude.isAcceptableOrUnknown(data['altitude']!, _altitudeMeta),
+      );
+    }
+    if (data.containsKey('speed')) {
+      context.handle(
+        _speedMeta,
+        speed.isAcceptableOrUnknown(data['speed']!, _speedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TrackPoint map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TrackPoint(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      trackUuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}track_uuid'],
+      )!,
+      recordedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}recorded_at'],
+      )!,
+      latitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}latitude'],
+      )!,
+      longitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}longitude'],
+      )!,
+      accuracy: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}accuracy'],
+      ),
+      altitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}altitude'],
+      ),
+      speed: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}speed'],
+      ),
+    );
+  }
+
+  @override
+  $TrackPointsTable createAlias(String alias) {
+    return $TrackPointsTable(attachedDatabase, alias);
+  }
+}
+
+class TrackPoint extends DataClass implements Insertable<TrackPoint> {
+  final int id;
+  final String trackUuid;
+  final DateTime recordedAt;
+  final double latitude;
+  final double longitude;
+  final double? accuracy;
+  final double? altitude;
+  final double? speed;
+  const TrackPoint({
+    required this.id,
+    required this.trackUuid,
+    required this.recordedAt,
+    required this.latitude,
+    required this.longitude,
+    this.accuracy,
+    this.altitude,
+    this.speed,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['track_uuid'] = Variable<String>(trackUuid);
+    map['recorded_at'] = Variable<DateTime>(recordedAt);
+    map['latitude'] = Variable<double>(latitude);
+    map['longitude'] = Variable<double>(longitude);
+    if (!nullToAbsent || accuracy != null) {
+      map['accuracy'] = Variable<double>(accuracy);
+    }
+    if (!nullToAbsent || altitude != null) {
+      map['altitude'] = Variable<double>(altitude);
+    }
+    if (!nullToAbsent || speed != null) {
+      map['speed'] = Variable<double>(speed);
+    }
+    return map;
+  }
+
+  TrackPointsCompanion toCompanion(bool nullToAbsent) {
+    return TrackPointsCompanion(
+      id: Value(id),
+      trackUuid: Value(trackUuid),
+      recordedAt: Value(recordedAt),
+      latitude: Value(latitude),
+      longitude: Value(longitude),
+      accuracy: accuracy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accuracy),
+      altitude: altitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(altitude),
+      speed: speed == null && nullToAbsent
+          ? const Value.absent()
+          : Value(speed),
+    );
+  }
+
+  factory TrackPoint.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TrackPoint(
+      id: serializer.fromJson<int>(json['id']),
+      trackUuid: serializer.fromJson<String>(json['trackUuid']),
+      recordedAt: serializer.fromJson<DateTime>(json['recordedAt']),
+      latitude: serializer.fromJson<double>(json['latitude']),
+      longitude: serializer.fromJson<double>(json['longitude']),
+      accuracy: serializer.fromJson<double?>(json['accuracy']),
+      altitude: serializer.fromJson<double?>(json['altitude']),
+      speed: serializer.fromJson<double?>(json['speed']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'trackUuid': serializer.toJson<String>(trackUuid),
+      'recordedAt': serializer.toJson<DateTime>(recordedAt),
+      'latitude': serializer.toJson<double>(latitude),
+      'longitude': serializer.toJson<double>(longitude),
+      'accuracy': serializer.toJson<double?>(accuracy),
+      'altitude': serializer.toJson<double?>(altitude),
+      'speed': serializer.toJson<double?>(speed),
+    };
+  }
+
+  TrackPoint copyWith({
+    int? id,
+    String? trackUuid,
+    DateTime? recordedAt,
+    double? latitude,
+    double? longitude,
+    Value<double?> accuracy = const Value.absent(),
+    Value<double?> altitude = const Value.absent(),
+    Value<double?> speed = const Value.absent(),
+  }) => TrackPoint(
+    id: id ?? this.id,
+    trackUuid: trackUuid ?? this.trackUuid,
+    recordedAt: recordedAt ?? this.recordedAt,
+    latitude: latitude ?? this.latitude,
+    longitude: longitude ?? this.longitude,
+    accuracy: accuracy.present ? accuracy.value : this.accuracy,
+    altitude: altitude.present ? altitude.value : this.altitude,
+    speed: speed.present ? speed.value : this.speed,
+  );
+  TrackPoint copyWithCompanion(TrackPointsCompanion data) {
+    return TrackPoint(
+      id: data.id.present ? data.id.value : this.id,
+      trackUuid: data.trackUuid.present ? data.trackUuid.value : this.trackUuid,
+      recordedAt: data.recordedAt.present
+          ? data.recordedAt.value
+          : this.recordedAt,
+      latitude: data.latitude.present ? data.latitude.value : this.latitude,
+      longitude: data.longitude.present ? data.longitude.value : this.longitude,
+      accuracy: data.accuracy.present ? data.accuracy.value : this.accuracy,
+      altitude: data.altitude.present ? data.altitude.value : this.altitude,
+      speed: data.speed.present ? data.speed.value : this.speed,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackPoint(')
+          ..write('id: $id, ')
+          ..write('trackUuid: $trackUuid, ')
+          ..write('recordedAt: $recordedAt, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude, ')
+          ..write('accuracy: $accuracy, ')
+          ..write('altitude: $altitude, ')
+          ..write('speed: $speed')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    trackUuid,
+    recordedAt,
+    latitude,
+    longitude,
+    accuracy,
+    altitude,
+    speed,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TrackPoint &&
+          other.id == this.id &&
+          other.trackUuid == this.trackUuid &&
+          other.recordedAt == this.recordedAt &&
+          other.latitude == this.latitude &&
+          other.longitude == this.longitude &&
+          other.accuracy == this.accuracy &&
+          other.altitude == this.altitude &&
+          other.speed == this.speed);
+}
+
+class TrackPointsCompanion extends UpdateCompanion<TrackPoint> {
+  final Value<int> id;
+  final Value<String> trackUuid;
+  final Value<DateTime> recordedAt;
+  final Value<double> latitude;
+  final Value<double> longitude;
+  final Value<double?> accuracy;
+  final Value<double?> altitude;
+  final Value<double?> speed;
+  const TrackPointsCompanion({
+    this.id = const Value.absent(),
+    this.trackUuid = const Value.absent(),
+    this.recordedAt = const Value.absent(),
+    this.latitude = const Value.absent(),
+    this.longitude = const Value.absent(),
+    this.accuracy = const Value.absent(),
+    this.altitude = const Value.absent(),
+    this.speed = const Value.absent(),
+  });
+  TrackPointsCompanion.insert({
+    this.id = const Value.absent(),
+    required String trackUuid,
+    required DateTime recordedAt,
+    required double latitude,
+    required double longitude,
+    this.accuracy = const Value.absent(),
+    this.altitude = const Value.absent(),
+    this.speed = const Value.absent(),
+  }) : trackUuid = Value(trackUuid),
+       recordedAt = Value(recordedAt),
+       latitude = Value(latitude),
+       longitude = Value(longitude);
+  static Insertable<TrackPoint> custom({
+    Expression<int>? id,
+    Expression<String>? trackUuid,
+    Expression<DateTime>? recordedAt,
+    Expression<double>? latitude,
+    Expression<double>? longitude,
+    Expression<double>? accuracy,
+    Expression<double>? altitude,
+    Expression<double>? speed,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (trackUuid != null) 'track_uuid': trackUuid,
+      if (recordedAt != null) 'recorded_at': recordedAt,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (accuracy != null) 'accuracy': accuracy,
+      if (altitude != null) 'altitude': altitude,
+      if (speed != null) 'speed': speed,
+    });
+  }
+
+  TrackPointsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? trackUuid,
+    Value<DateTime>? recordedAt,
+    Value<double>? latitude,
+    Value<double>? longitude,
+    Value<double?>? accuracy,
+    Value<double?>? altitude,
+    Value<double?>? speed,
+  }) {
+    return TrackPointsCompanion(
+      id: id ?? this.id,
+      trackUuid: trackUuid ?? this.trackUuid,
+      recordedAt: recordedAt ?? this.recordedAt,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      accuracy: accuracy ?? this.accuracy,
+      altitude: altitude ?? this.altitude,
+      speed: speed ?? this.speed,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (trackUuid.present) {
+      map['track_uuid'] = Variable<String>(trackUuid.value);
+    }
+    if (recordedAt.present) {
+      map['recorded_at'] = Variable<DateTime>(recordedAt.value);
+    }
+    if (latitude.present) {
+      map['latitude'] = Variable<double>(latitude.value);
+    }
+    if (longitude.present) {
+      map['longitude'] = Variable<double>(longitude.value);
+    }
+    if (accuracy.present) {
+      map['accuracy'] = Variable<double>(accuracy.value);
+    }
+    if (altitude.present) {
+      map['altitude'] = Variable<double>(altitude.value);
+    }
+    if (speed.present) {
+      map['speed'] = Variable<double>(speed.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackPointsCompanion(')
+          ..write('id: $id, ')
+          ..write('trackUuid: $trackUuid, ')
+          ..write('recordedAt: $recordedAt, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude, ')
+          ..write('accuracy: $accuracy, ')
+          ..write('altitude: $altitude, ')
+          ..write('speed: $speed')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3715,6 +5185,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PhotosTable photos = $PhotosTable(this);
   late final $SyncCursorsTable syncCursors = $SyncCursorsTable(this);
   late final $KeyValuesTable keyValues = $KeyValuesTable(this);
+  late final $TracksTable tracks = $TracksTable(this);
+  late final $TrackPointsTable trackPoints = $TrackPointsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3726,6 +5198,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     photos,
     syncCursors,
     keyValues,
+    tracks,
+    trackPoints,
   ];
 }
 
@@ -5537,6 +7011,709 @@ typedef $$KeyValuesTableProcessedTableManager =
       KeyValue,
       PrefetchHooks Function()
     >;
+typedef $$TracksTableCreateCompanionBuilder = TracksCompanion Function({
+  required String uuid,
+  required String projectUuid,
+  required String userUuid,
+  required DateTime startedAt,
+  Value<DateTime?> endedAt,
+  required TrackStatus status,
+  Value<double> distanceM,
+  Value<int> durationS,
+  Value<int> movingS,
+  Value<int> stoppedS,
+  Value<int> stops,
+  Value<double> avgSpeedKmh,
+  Value<double> avgMovingSpeedKmh,
+  Value<int> pointsCount,
+  Value<String> segmentsJson,
+  required SyncState syncState,
+  Value<String?> syncError,
+  Value<int> rowid,
+});
+typedef $$TracksTableUpdateCompanionBuilder = TracksCompanion Function({
+  Value<String> uuid,
+  Value<String> projectUuid,
+  Value<String> userUuid,
+  Value<DateTime> startedAt,
+  Value<DateTime?> endedAt,
+  Value<TrackStatus> status,
+  Value<double> distanceM,
+  Value<int> durationS,
+  Value<int> movingS,
+  Value<int> stoppedS,
+  Value<int> stops,
+  Value<double> avgSpeedKmh,
+  Value<double> avgMovingSpeedKmh,
+  Value<int> pointsCount,
+  Value<String> segmentsJson,
+  Value<SyncState> syncState,
+  Value<String?> syncError,
+  Value<int> rowid,
+});
+
+class $$TracksTableFilterComposer
+    extends Composer<_$AppDatabase, $TracksTable> {
+  $$TracksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get projectUuid => $composableBuilder(
+    column: $table.projectUuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userUuid => $composableBuilder(
+    column: $table.userUuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<TrackStatus, TrackStatus, int> get status =>
+      $composableBuilder(
+        column: $table.status,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<double> get distanceM => $composableBuilder(
+    column: $table.distanceM,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationS => $composableBuilder(
+    column: $table.durationS,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get movingS => $composableBuilder(
+    column: $table.movingS,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stoppedS => $composableBuilder(
+    column: $table.stoppedS,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stops => $composableBuilder(
+    column: $table.stops,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get avgSpeedKmh => $composableBuilder(
+    column: $table.avgSpeedKmh,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get avgMovingSpeedKmh => $composableBuilder(
+    column: $table.avgMovingSpeedKmh,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pointsCount => $composableBuilder(
+    column: $table.pointsCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get segmentsJson => $composableBuilder(
+    column: $table.segmentsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SyncState, SyncState, int> get syncState =>
+      $composableBuilder(
+        column: $table.syncState,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get syncError => $composableBuilder(
+    column: $table.syncError,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TracksTableOrderingComposer
+    extends Composer<_$AppDatabase, $TracksTable> {
+  $$TracksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get projectUuid => $composableBuilder(
+    column: $table.projectUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userUuid => $composableBuilder(
+    column: $table.userUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get distanceM => $composableBuilder(
+    column: $table.distanceM,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationS => $composableBuilder(
+    column: $table.durationS,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get movingS => $composableBuilder(
+    column: $table.movingS,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stoppedS => $composableBuilder(
+    column: $table.stoppedS,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stops => $composableBuilder(
+    column: $table.stops,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get avgSpeedKmh => $composableBuilder(
+    column: $table.avgSpeedKmh,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get avgMovingSpeedKmh => $composableBuilder(
+    column: $table.avgMovingSpeedKmh,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pointsCount => $composableBuilder(
+    column: $table.pointsCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get segmentsJson => $composableBuilder(
+    column: $table.segmentsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncState => $composableBuilder(
+    column: $table.syncState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncError => $composableBuilder(
+    column: $table.syncError,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TracksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TracksTable> {
+  $$TracksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get uuid =>
+      $composableBuilder(column: $table.uuid, builder: (column) => column);
+
+  GeneratedColumn<String> get projectUuid => $composableBuilder(
+    column: $table.projectUuid,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get userUuid =>
+      $composableBuilder(column: $table.userUuid, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get endedAt =>
+      $composableBuilder(column: $table.endedAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<TrackStatus, int> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<double> get distanceM =>
+      $composableBuilder(column: $table.distanceM, builder: (column) => column);
+
+  GeneratedColumn<int> get durationS =>
+      $composableBuilder(column: $table.durationS, builder: (column) => column);
+
+  GeneratedColumn<int> get movingS =>
+      $composableBuilder(column: $table.movingS, builder: (column) => column);
+
+  GeneratedColumn<int> get stoppedS =>
+      $composableBuilder(column: $table.stoppedS, builder: (column) => column);
+
+  GeneratedColumn<int> get stops =>
+      $composableBuilder(column: $table.stops, builder: (column) => column);
+
+  GeneratedColumn<double> get avgSpeedKmh => $composableBuilder(
+    column: $table.avgSpeedKmh,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get avgMovingSpeedKmh => $composableBuilder(
+    column: $table.avgMovingSpeedKmh,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get pointsCount => $composableBuilder(
+    column: $table.pointsCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get segmentsJson => $composableBuilder(
+    column: $table.segmentsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<SyncState, int> get syncState =>
+      $composableBuilder(column: $table.syncState, builder: (column) => column);
+
+  GeneratedColumn<String> get syncError =>
+      $composableBuilder(column: $table.syncError, builder: (column) => column);
+}
+
+class $$TracksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TracksTable,
+          Track,
+          $$TracksTableFilterComposer,
+          $$TracksTableOrderingComposer,
+          $$TracksTableAnnotationComposer,
+          $$TracksTableCreateCompanionBuilder,
+          $$TracksTableUpdateCompanionBuilder,
+          (Track, BaseReferences<_$AppDatabase, $TracksTable, Track>),
+          Track,
+          PrefetchHooks Function()
+        > {
+  $$TracksTableTableManager(_$AppDatabase db, $TracksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TracksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TracksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TracksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> uuid = const Value.absent(),
+                Value<String> projectUuid = const Value.absent(),
+                Value<String> userUuid = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime?> endedAt = const Value.absent(),
+                Value<TrackStatus> status = const Value.absent(),
+                Value<double> distanceM = const Value.absent(),
+                Value<int> durationS = const Value.absent(),
+                Value<int> movingS = const Value.absent(),
+                Value<int> stoppedS = const Value.absent(),
+                Value<int> stops = const Value.absent(),
+                Value<double> avgSpeedKmh = const Value.absent(),
+                Value<double> avgMovingSpeedKmh = const Value.absent(),
+                Value<int> pointsCount = const Value.absent(),
+                Value<String> segmentsJson = const Value.absent(),
+                Value<SyncState> syncState = const Value.absent(),
+                Value<String?> syncError = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TracksCompanion(
+                uuid: uuid,
+                projectUuid: projectUuid,
+                userUuid: userUuid,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                status: status,
+                distanceM: distanceM,
+                durationS: durationS,
+                movingS: movingS,
+                stoppedS: stoppedS,
+                stops: stops,
+                avgSpeedKmh: avgSpeedKmh,
+                avgMovingSpeedKmh: avgMovingSpeedKmh,
+                pointsCount: pointsCount,
+                segmentsJson: segmentsJson,
+                syncState: syncState,
+                syncError: syncError,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String uuid,
+                required String projectUuid,
+                required String userUuid,
+                required DateTime startedAt,
+                Value<DateTime?> endedAt = const Value.absent(),
+                required TrackStatus status,
+                Value<double> distanceM = const Value.absent(),
+                Value<int> durationS = const Value.absent(),
+                Value<int> movingS = const Value.absent(),
+                Value<int> stoppedS = const Value.absent(),
+                Value<int> stops = const Value.absent(),
+                Value<double> avgSpeedKmh = const Value.absent(),
+                Value<double> avgMovingSpeedKmh = const Value.absent(),
+                Value<int> pointsCount = const Value.absent(),
+                Value<String> segmentsJson = const Value.absent(),
+                required SyncState syncState,
+                Value<String?> syncError = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TracksCompanion.insert(
+                uuid: uuid,
+                projectUuid: projectUuid,
+                userUuid: userUuid,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                status: status,
+                distanceM: distanceM,
+                durationS: durationS,
+                movingS: movingS,
+                stoppedS: stoppedS,
+                stops: stops,
+                avgSpeedKmh: avgSpeedKmh,
+                avgMovingSpeedKmh: avgMovingSpeedKmh,
+                pointsCount: pointsCount,
+                segmentsJson: segmentsJson,
+                syncState: syncState,
+                syncError: syncError,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TracksTable, Track>(table),
+                  BaseReferences<_$AppDatabase, $TracksTable, Track>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TracksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TracksTable,
+      Track,
+      $$TracksTableFilterComposer,
+      $$TracksTableOrderingComposer,
+      $$TracksTableAnnotationComposer,
+      $$TracksTableCreateCompanionBuilder,
+      $$TracksTableUpdateCompanionBuilder,
+      (Track, BaseReferences<_$AppDatabase, $TracksTable, Track>),
+      Track,
+      PrefetchHooks Function()
+    >;
+typedef $$TrackPointsTableCreateCompanionBuilder =
+    TrackPointsCompanion Function({
+      Value<int> id,
+      required String trackUuid,
+      required DateTime recordedAt,
+      required double latitude,
+      required double longitude,
+      Value<double?> accuracy,
+      Value<double?> altitude,
+      Value<double?> speed,
+    });
+typedef $$TrackPointsTableUpdateCompanionBuilder =
+    TrackPointsCompanion Function({
+      Value<int> id,
+      Value<String> trackUuid,
+      Value<DateTime> recordedAt,
+      Value<double> latitude,
+      Value<double> longitude,
+      Value<double?> accuracy,
+      Value<double?> altitude,
+      Value<double?> speed,
+    });
+
+class $$TrackPointsTableFilterComposer
+    extends Composer<_$AppDatabase, $TrackPointsTable> {
+  $$TrackPointsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get trackUuid => $composableBuilder(
+    column: $table.trackUuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get latitude => $composableBuilder(
+    column: $table.latitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get longitude => $composableBuilder(
+    column: $table.longitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get accuracy => $composableBuilder(
+    column: $table.accuracy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get altitude => $composableBuilder(
+    column: $table.altitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get speed => $composableBuilder(
+    column: $table.speed,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TrackPointsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TrackPointsTable> {
+  $$TrackPointsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get trackUuid => $composableBuilder(
+    column: $table.trackUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get latitude => $composableBuilder(
+    column: $table.latitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get longitude => $composableBuilder(
+    column: $table.longitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get accuracy => $composableBuilder(
+    column: $table.accuracy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get altitude => $composableBuilder(
+    column: $table.altitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get speed => $composableBuilder(
+    column: $table.speed,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TrackPointsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TrackPointsTable> {
+  $$TrackPointsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get trackUuid =>
+      $composableBuilder(column: $table.trackUuid, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get latitude =>
+      $composableBuilder(column: $table.latitude, builder: (column) => column);
+
+  GeneratedColumn<double> get longitude =>
+      $composableBuilder(column: $table.longitude, builder: (column) => column);
+
+  GeneratedColumn<double> get accuracy =>
+      $composableBuilder(column: $table.accuracy, builder: (column) => column);
+
+  GeneratedColumn<double> get altitude =>
+      $composableBuilder(column: $table.altitude, builder: (column) => column);
+
+  GeneratedColumn<double> get speed =>
+      $composableBuilder(column: $table.speed, builder: (column) => column);
+}
+
+class $$TrackPointsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TrackPointsTable,
+          TrackPoint,
+          $$TrackPointsTableFilterComposer,
+          $$TrackPointsTableOrderingComposer,
+          $$TrackPointsTableAnnotationComposer,
+          $$TrackPointsTableCreateCompanionBuilder,
+          $$TrackPointsTableUpdateCompanionBuilder,
+          (
+            TrackPoint,
+            BaseReferences<_$AppDatabase, $TrackPointsTable, TrackPoint>,
+          ),
+          TrackPoint,
+          PrefetchHooks Function()
+        > {
+  $$TrackPointsTableTableManager(_$AppDatabase db, $TrackPointsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TrackPointsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TrackPointsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TrackPointsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> trackUuid = const Value.absent(),
+                Value<DateTime> recordedAt = const Value.absent(),
+                Value<double> latitude = const Value.absent(),
+                Value<double> longitude = const Value.absent(),
+                Value<double?> accuracy = const Value.absent(),
+                Value<double?> altitude = const Value.absent(),
+                Value<double?> speed = const Value.absent(),
+              }) => TrackPointsCompanion(
+                id: id,
+                trackUuid: trackUuid,
+                recordedAt: recordedAt,
+                latitude: latitude,
+                longitude: longitude,
+                accuracy: accuracy,
+                altitude: altitude,
+                speed: speed,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String trackUuid,
+                required DateTime recordedAt,
+                required double latitude,
+                required double longitude,
+                Value<double?> accuracy = const Value.absent(),
+                Value<double?> altitude = const Value.absent(),
+                Value<double?> speed = const Value.absent(),
+              }) => TrackPointsCompanion.insert(
+                id: id,
+                trackUuid: trackUuid,
+                recordedAt: recordedAt,
+                latitude: latitude,
+                longitude: longitude,
+                accuracy: accuracy,
+                altitude: altitude,
+                speed: speed,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TrackPointsTable, TrackPoint>(table),
+                  BaseReferences<_$AppDatabase, $TrackPointsTable, TrackPoint>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TrackPointsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TrackPointsTable,
+      TrackPoint,
+      $$TrackPointsTableFilterComposer,
+      $$TrackPointsTableOrderingComposer,
+      $$TrackPointsTableAnnotationComposer,
+      $$TrackPointsTableCreateCompanionBuilder,
+      $$TrackPointsTableUpdateCompanionBuilder,
+      (
+        TrackPoint,
+        BaseReferences<_$AppDatabase, $TrackPointsTable, TrackPoint>,
+      ),
+      TrackPoint,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5553,4 +7730,8 @@ class $AppDatabaseManager {
       $$SyncCursorsTableTableManager(_db, _db.syncCursors);
   $$KeyValuesTableTableManager get keyValues =>
       $$KeyValuesTableTableManager(_db, _db.keyValues);
+  $$TracksTableTableManager get tracks =>
+      $$TracksTableTableManager(_db, _db.tracks);
+  $$TrackPointsTableTableManager get trackPoints =>
+      $$TrackPointsTableTableManager(_db, _db.trackPoints);
 }

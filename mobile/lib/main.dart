@@ -18,8 +18,11 @@ class GeoTrackApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Mantém o motor de sincronização vivo durante toda a sessão.
-    ref.watch(syncProvider);
+    // Mantém vivos, durante toda a sessão, o motor de sincronização e o percurso (que retoma um
+    // percurso deixado a gravar se o sistema fechou a app). `listen` e não `watch`: as mudanças
+    // de estado (progresso, cada posição GPS) não devem reconstruir a app inteira.
+    ref.listen(syncProvider, (_, _) {});
+    ref.listen(trackingProvider, (_, _) {});
 
     return MaterialApp.router(
       title: 'EcoGestus GeoTrack',

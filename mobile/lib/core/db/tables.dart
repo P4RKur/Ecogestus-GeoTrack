@@ -128,3 +128,51 @@ class KeyValues extends Table {
   @override
   Set<Column> get primaryKey => {key};
 }
+
+/// Estado de um percurso no dispositivo.
+enum TrackStatus {
+  /// A gravar (só pode haver um).
+  recording,
+
+  /// Finalizado; enviado quando houver rede (ver [Tracks.syncState]).
+  finished,
+}
+
+/// Percursos do técnico (docs/PERCURSOS.md). Ficam no telemóvel depois de enviados, para consulta offline.
+class Tracks extends Table {
+  TextColumn get uuid => text()();
+  TextColumn get projectUuid => text()();
+  TextColumn get userUuid => text()();
+  DateTimeColumn get startedAt => dateTime()();
+  DateTimeColumn get endedAt => dateTime().nullable()();
+  IntColumn get status => intEnum<TrackStatus>()();
+
+  RealColumn get distanceM => real().withDefault(const Constant(0))();
+  IntColumn get durationS => integer().withDefault(const Constant(0))();
+  IntColumn get movingS => integer().withDefault(const Constant(0))();
+  IntColumn get stoppedS => integer().withDefault(const Constant(0))();
+  IntColumn get stops => integer().withDefault(const Constant(0))();
+  RealColumn get avgSpeedKmh => real().withDefault(const Constant(0))();
+  RealColumn get avgMovingSpeedKmh => real().withDefault(const Constant(0))();
+  IntColumn get pointsCount => integer().withDefault(const Constant(0))();
+
+  /// Segmentos movimento/parado (JSON), para o detalhe sem rede.
+  TextColumn get segmentsJson => text().withDefault(const Constant('[]'))();
+
+  IntColumn get syncState => intEnum<SyncState>()();
+  TextColumn get syncError => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {uuid};
+}
+
+class TrackPoints extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get trackUuid => text()();
+  DateTimeColumn get recordedAt => dateTime()();
+  RealColumn get latitude => real()();
+  RealColumn get longitude => real()();
+  RealColumn get accuracy => real().nullable()();
+  RealColumn get altitude => real().nullable()();
+  RealColumn get speed => real().nullable()();
+}

@@ -5,26 +5,46 @@ import 'package:drift/drift.dart';
 
 import '../api/api_client.dart';
 import '../db/app_database.dart';
+import '../db/tracks_repository.dart';
 
 /// Progresso para a UI ("23 registos · 48 fotografias").
 class PushProgress {
-  const PushProgress({this.recordsDone = 0, this.recordsTotal = 0, this.photosDone = 0, this.photosTotal = 0});
+  const PushProgress({
+    this.recordsDone = 0,
+    this.recordsTotal = 0,
+    this.photosDone = 0,
+    this.photosTotal = 0,
+    this.tracksDone = 0,
+    this.tracksTotal = 0,
+  });
 
   final int recordsDone;
   final int recordsTotal;
   final int photosDone;
   final int photosTotal;
+  final int tracksDone;
+  final int tracksTotal;
 
   double get fraction {
-    final total = recordsTotal + photosTotal;
-    return total == 0 ? 1 : (recordsDone + photosDone) / total;
+    final total = recordsTotal + photosTotal + tracksTotal;
+    return total == 0 ? 1 : (recordsDone + photosDone + tracksDone) / total;
   }
+
+  PushProgress copyWith({int? recordsDone, int? recordsTotal, int? photosDone, int? photosTotal, int? tracksDone, int? tracksTotal}) =>
+      PushProgress(
+        recordsDone: recordsDone ?? this.recordsDone,
+        recordsTotal: recordsTotal ?? this.recordsTotal,
+        photosDone: photosDone ?? this.photosDone,
+        photosTotal: photosTotal ?? this.photosTotal,
+        tracksDone: tracksDone ?? this.tracksDone,
+        tracksTotal: tracksTotal ?? this.tracksTotal,
+      );
 }
 
 /// Envia ao servidor o que foi feito no dispositivo (ver docs/API.md).
 ///
-/// Ordem: registos (lotes de 50) → ficheiros das fotos. Uma foto só segue
-/// depois de o seu registo ter sido aceite pelo servidor.
+/// Ordem: registos (lotes de 50) → ficheiros das fotos → percursos finalizados.
+/// Uma foto só segue depois de o seu registo ter sido aceite pelo servidor.
 class PushService {
   PushService(this._db, this._api, {required this.deviceId, this.onProgress, this.retryErrors = false});
 
@@ -78,7 +98,47 @@ class PushService {
       ));
     }
 
+    await _pushTracks();
+
     return _p;
+  }
+
+  // ------------------------------------------------------------------ percursos
+
+  /// Percursos finalizados, um pedido por percurso (idempotente por uuid no servidor).
+  Future<void> _pushTracks() async {
+    final repo = TracksRepository(_db);
+    final tracks = await repo.toPush();
+    if (tracks.isEmpty) return;
+    _report(_p.copyWith(tracksTotal: tracks.length));
+
+    for (final t in tracks) {
+      final points = await repo.points(t.uuid);
+      try {
+        final res = await _api.pushTrack({
+          'uuid': t.uuid,
+          'project_uuid': t.projectUuid,
+          'device_id': deviceId,
+          'started_at': t.startedAt.toUtc().toIso8601String(),
+          'ended_at': (t.endedAt ?? t.startedAt).toUtc().toIso8601String(),
+          'points': [
+            for (final p in points)
+              {
+                't': p.recordedAt.toUtc().toIso8601String(),
+                'lat': p.latitude,
+                'lng': p.longitude,
+                'acc': p.accuracy,
+                'alt': p.altitude,
+                'speed': p.speed,
+              },
+          ],
+        });
+        await repo.markSynced(t.uuid, (res['stats'] as Map?)?.cast<String, dynamic>());
+      } on ValidationFailure catch (e) {
+        await repo.markError(t.uuid, e.message); // recusado: fica no telemóvel, visível
+      }
+      _report(_p.copyWith(tracksDone: _p.tracksDone + 1));
+    }
   }
 
   // ------------------------------------------------------------------ registos

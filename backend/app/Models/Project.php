@@ -79,6 +79,11 @@ class Project extends Model
         return $this->hasMany(Record::class);
     }
 
+    public function tracks(): HasMany
+    {
+        return $this->hasMany(Track::class);
+    }
+
     public function photos(): HasMany
     {
         return $this->hasMany(Photo::class);

@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
 
+import 'location_hub.dart';
+
+export 'location_hub.dart' show GpsAvailability;
+
 /// Leitura GPS pronta a gravar num registo.
 class GpsFix {
   const GpsFix({
@@ -34,12 +38,14 @@ class GpsFix {
       GpsFix(latitude: lat, longitude: lng, accuracy: accuracy, altitude: altitude, timestamp: DateTime.now(), manual: true);
 }
 
-enum GpsAvailability { ok, serviceDisabled, denied, deniedForever }
-
 /// GPS com "aquecimento": começa a ouvir ao abrir a captura, guarda a melhor
 /// leitura recente e, na primeira foto, fixa-a (ver docs/ARQUITETURA.md §5).
 /// Funciona sem Internet — o GNSS não precisa de rede.
 class GpsService {
+  GpsService(this._hub);
+
+  final LocationHub _hub;
+  Object? _token;
   StreamSubscription<Position>? _sub;
   final _controller = StreamController<GpsFix>.broadcast();
   GpsFix? _best;
@@ -47,25 +53,13 @@ class GpsService {
   Stream<GpsFix> get updates => _controller.stream;
   GpsFix? get best => _best;
 
-  Future<GpsAvailability> ensurePermission() async {
-    if (!await Geolocator.isLocationServiceEnabled()) return GpsAvailability.serviceDisabled;
-    var p = await Geolocator.checkPermission();
-    if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
-    return switch (p) {
-      LocationPermission.denied => GpsAvailability.denied,
-      LocationPermission.deniedForever => GpsAvailability.deniedForever,
-      _ => GpsAvailability.ok,
-    };
-  }
+  Future<GpsAvailability> ensurePermission() => _hub.ensurePermission();
 
+  /// Pede posições ao [LocationHub] (partilhadas com um percurso em curso, se houver).
   void start() {
-    _sub ??= Geolocator.getPositionStream(
-      locationSettings: AndroidSettings(
-        accuracy: LocationAccuracy.best,
-        distanceFilter: 0,
-        intervalDuration: const Duration(seconds: 1),
-      ),
-    ).listen((p) {
+    if (_sub != null) return;
+    _token = _hub.acquire(LocationDemand.capture);
+    _sub = _hub.positions.listen((p) {
       final fix = GpsFix.fromPosition(p);
       final b = _best;
       // Fica com a mais precisa, mas não com leituras antigas (> 30 s): o técnico pode estar a andar.
@@ -94,6 +88,7 @@ class GpsService {
 
   Future<void> dispose() async {
     await _sub?.cancel();
+    if (_token != null) _hub.release(_token!);
     await _controller.close();
   }
 }

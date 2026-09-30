@@ -1,0 +1,327 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme.dart';
+import '../../core/auth/permissions.dart';
+import '../../core/db/app_database.dart';
+import '../../core/tracking/tracking_controller.dart';
+import 'track_format.dart';
+import 'track_map.dart';
+
+/// Separador "Percurso": iniciar / acompanhar / finalizar, e histórico do projeto.
+class TracksScreen extends ConsumerWidget {
+  const TracksScreen({super.key, required this.projectUuid});
+
+  final String projectUuid;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tracking = ref.watch(trackingProvider);
+    final active = tracking.track;
+
+    if (active != null && active.projectUuid == projectUuid) {
+      return _LivePanel(state: tracking);
+    }
+
+    final history = ref.watch(projectTracksProvider(projectUuid)).value ?? const <Track>[];
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        if (active != null) _OtherProjectNotice(active: active) else _StartPanel(projectUuid: projectUuid),
+        const SizedBox(height: 28),
+        Text('PERCURSOS ANTERIORES',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: .8)),
+        const SizedBox(height: 8),
+        if (history.isEmpty)
+          const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Text('Ainda não há percursos neste projeto.'))
+        else
+          for (final t in history)
+            Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                leading: const Icon(Icons.route),
+                title: Text(formatDay(t.startedAt), style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${formatDuration(t.durationS)} · ${formatDistance(t.distanceM)} · ${formatSpeed(t.avgSpeedKmh)}'),
+                trailing: Icon(
+                  switch (t.syncState) {
+                    SyncState.synced => Icons.cloud_done_outlined,
+                    SyncState.error => Icons.error_outline,
+                    _ => Icons.schedule,
+                  },
+                  color: switch (t.syncState) {
+                    SyncState.synced => AppTheme.ok,
+                    SyncState.error => AppTheme.danger,
+                    _ => AppTheme.warn,
+                  },
+                ),
+                onTap: () => context.push('/track/${t.uuid}'),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _StartPanel extends ConsumerWidget {
+  const _StartPanel({required this.projectUuid});
+
+  final String projectUuid;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final project = ref.watch(projectProvider(projectUuid)).value;
+    final tracking = ref.watch(trackingProvider);
+    final canStart = project != null && project.canCollect && !tracking.busy;
+    final t = Theme.of(context).textTheme;
+
+    Future<void> start() async {
+      final user = ref.read(authProvider).value!.user;
+      final error = await ref.read(trackingProvider.notifier).start(projectUuid: projectUuid, userUuid: user.uuid);
+      if (error != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      }
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Registar o percurso', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      Text(
+        'Grava a rota, o tempo, a distância e as paragens. Continua a gravar com o ecrã desligado e enquanto faz registos. '
+        'Funciona sem Internet.',
+        style: t.bodyMedium,
+      ),
+      const SizedBox(height: 20),
+      SizedBox(
+        height: 96,
+        child: FilledButton.icon(
+          onPressed: canStart ? start : null,
+          icon: tracking.busy
+              ? const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
+              : const Icon(Icons.play_arrow_rounded, size: 36),
+          label: const Text('INICIAR PERCURSO', style: TextStyle(fontSize: 20)),
+        ),
+      ),
+      if (project != null && !project.canCollect) ...[
+        const SizedBox(height: 8),
+        Text('Este projeto não está a aceitar novos percursos.', textAlign: TextAlign.center, style: t.bodySmall),
+      ],
+    ]);
+  }
+}
+
+class _OtherProjectNotice extends ConsumerWidget {
+  const _OtherProjectNotice({required this.active});
+
+  final Track active;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final other = ref.watch(projectProvider(active.projectUuid)).value;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Row(children: [
+            Icon(Icons.fiber_manual_record, color: AppTheme.danger, size: 18),
+            SizedBox(width: 8),
+            Text('Já tem um percurso em curso', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+          ]),
+          const SizedBox(height: 8),
+          Text('No projeto ${other?.name ?? '…'}. Só é possível gravar um percurso de cada vez.'),
+          const SizedBox(height: 14),
+          OutlinedButton(
+            onPressed: () => context.go('/projects/${active.projectUuid}/percurso'),
+            child: const Text('Ir para esse percurso'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Percurso a gravar: mapa em direto, cronómetro, distância, velocidade e estado.
+class _LivePanel extends ConsumerStatefulWidget {
+  const _LivePanel({required this.state});
+
+  final TrackingState state;
+
+  @override
+  ConsumerState<_LivePanel> createState() => _LivePanelState();
+}
+
+class _LivePanelState extends ConsumerState<_LivePanel> {
+  final _map = MapController();
+  Timer? _ticker;
+  bool _follow = true;
+  int _lastCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _finish() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Finalizar o percurso?'),
+        content: const Text('O percurso fica guardado no telemóvel e é enviado para o servidor quando houver rede.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Continuar a gravar')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Finalizar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ref.read(trackingProvider.notifier).finish();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Percurso guardado.'), duration: Duration(seconds: 3)),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.state;
+    final stats = s.stats;
+    final samples = ref.read(trackingProvider.notifier).samples;
+    final points = [for (final p in samples) LatLng(p.lat, p.lng)];
+    final elapsed = DateTime.now().difference(s.track!.startedAt);
+    final current = stats.current;
+
+    // Segue a posição atual enquanto o técnico não mexer no mapa.
+    if (_follow && points.isNotEmpty && points.length != _lastCount) {
+      _lastCount = points.length;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        try {
+          _map.move(points.last, _map.camera.zoom);
+        } catch (_) {}
+      });
+    }
+
+    final status = current == null
+        ? 'A aguardar GPS…'
+        : current.moving
+            ? 'Em movimento'
+            : 'Parado desde ${formatTime(DateTime.fromMillisecondsSinceEpoch(current.start * 1000))}';
+
+    return Column(children: [
+      Expanded(
+        child: Stack(children: [
+          Listener(
+            onPointerDown: (_) => _follow = false,
+            child: TrackMap(points: points, segments: stats.segments, controller: _map, live: true),
+          ),
+          Positioned(
+            top: 12,
+            left: 12,
+            child: Material(
+              color: Colors.black.withValues(alpha: .65),
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.fiber_manual_record, color: Color(0xFFFF5252), size: 14),
+                  const SizedBox(width: 6),
+                  Text(
+                    s.lastAccuracy == null ? 'A gravar · a procurar GPS' : 'A gravar · GPS ±${s.lastAccuracy!.toStringAsFixed(0)} m',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          if (!_follow)
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: FloatingActionButton.small(
+                heroTag: 'follow',
+                tooltip: 'Centrar na posição atual',
+                onPressed: () => setState(() {
+                  _follow = true;
+                  _lastCount = 0;
+                }),
+                child: const Icon(Icons.my_location),
+              ),
+            ),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        child: Column(children: [
+          Row(children: [
+            _Stat(label: 'Tempo', value: formatClock(elapsed)),
+            const SizedBox(width: 10),
+            _Stat(label: 'Distância', value: formatDistance(stats.distanceM)),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            _Stat(label: 'Velocidade média', value: formatSpeed(stats.avgSpeedKmh)),
+            const SizedBox(width: 10),
+            _Stat(label: 'Estado', value: status, small: true),
+          ]),
+        ]),
+      ),
+      SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: SizedBox(
+            width: double.infinity,
+            height: 60,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: AppTheme.danger),
+              onPressed: s.busy ? null : _finish,
+              icon: const Icon(Icons.stop_rounded, size: 30),
+              label: const Text('FINALIZAR PERCURSO', style: TextStyle(fontSize: 18)),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value, this.small = false});
+
+  final String label;
+  final String value;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Expanded(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: t.bodySmall),
+            const SizedBox(height: 2),
+            Text(value,
+                maxLines: 2,
+                style: (small ? t.titleMedium : t.titleLarge)?.copyWith(fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      ),
+    );
+  }
+}

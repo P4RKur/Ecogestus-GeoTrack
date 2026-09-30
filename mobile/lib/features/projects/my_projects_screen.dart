@@ -7,6 +7,7 @@ import '../../core/db/app_database.dart';
 import '../../shared/layout.dart';
 import '../../shared/widgets/project_status.dart';
 import '../../shared/widgets/sync_badge.dart';
+import '../tracks/tracking_badge.dart';
 
 class MyProjectsScreen extends ConsumerWidget {
   const MyProjectsScreen({super.key});
@@ -21,6 +22,7 @@ class MyProjectsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Os meus projetos'),
         actions: [
+          const TrackingBadge(),
           const SyncBadge(),
           PopupMenuButton<String>(
             onSelected: (v) async {

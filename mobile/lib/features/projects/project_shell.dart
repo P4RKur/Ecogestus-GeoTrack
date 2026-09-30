@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../shared/widgets/sync_badge.dart';
+import '../tracks/tracking_badge.dart';
 
 /// Moldura comum a todos os ecrãs dentro de um projeto: faixa do projeto ativo
 /// sempre visível (evita registar no projeto errado) + navegação inferior.
@@ -14,14 +15,19 @@ class ProjectShell extends ConsumerWidget {
   final String location;
   final Widget child;
 
-  static const _tabs = ['', '/map', '/records'];
+  static const _tabs = ['', '/map', '/records', '/percurso'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final project = ref.watch(projectProvider(projectUuid)).value;
     final scheme = Theme.of(context).colorScheme;
     final base = '/projects/$projectUuid';
-    final index = location.endsWith('/map') ? 1 : (location.endsWith('/records') ? 2 : 0);
+    final index = switch (location) {
+      _ when location.endsWith('/map') => 1,
+      _ when location.endsWith('/records') => 2,
+      _ when location.endsWith('/percurso') => 3,
+      _ => 0,
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -42,7 +48,7 @@ class ProjectShell extends ConsumerWidget {
             ]),
           ),
         ]),
-        actions: [SyncBadge(projectUuid: projectUuid)],
+        actions: [const TrackingBadge(), SyncBadge(projectUuid: projectUuid)],
       ),
       body: child,
       bottomNavigationBar: NavigationBar(
@@ -52,6 +58,7 @@ class ProjectShell extends ConsumerWidget {
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Início'),
           NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Mapa'),
           NavigationDestination(icon: Icon(Icons.list_alt_outlined), selectedIcon: Icon(Icons.list_alt), label: 'Registos'),
+          NavigationDestination(icon: Icon(Icons.route_outlined), selectedIcon: Icon(Icons.route), label: 'Percurso'),
         ],
       ),
     );

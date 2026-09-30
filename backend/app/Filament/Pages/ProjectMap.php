@@ -19,7 +19,7 @@ class ProjectMap extends Page
 
     protected static string|UnitEnum|null $navigationGroup = 'Trabalho de campo';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $navigationLabel = 'Mapa';
 

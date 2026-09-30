@@ -1,0 +1,57 @@
+# Percursos (tracking de rotas)
+
+Funcionalidade da app: o técnico toca em **Iniciar percurso**; a app regista a posição de forma contínua,
+em paralelo com o resto do trabalho (registos, fotografias), até tocar em **Finalizar**. O percurso é
+enviado ao servidor e fica também guardado no telemóvel.
+
+## Regras
+
+- Um percurso pertence a um **projeto** e a um **técnico**.
+- **Um só percurso ativo de cada vez** por técnico (no dispositivo). Pode fazer vários percursos, um após outro.
+- Funciona **sem Internet** (o GPS não precisa de rede). O envio acontece na sincronização, depois de finalizado.
+- Continua com o ecrã desligado ou outra app aberta: no Android corre como *serviço em primeiro plano*, com
+  uma notificação fixa "Percurso em curso". Se o sistema fechar a app, o percurso retoma ao reabri-la
+  (o intervalo sem pontos fica no percurso como está).
+
+## Dados registados
+
+| Dado | Como é obtido |
+|---|---|
+| Rota | pontos GPS (lat, lng, precisão, altitude, velocidade, hora), um a cada ~5 s |
+| Tempo de percurso | fim − início |
+| Distância | soma das deslocações entre pontos "âncora" (ver algoritmo) |
+| Velocidade média | distância ÷ tempo total (km/h); também **em movimento**: distância ÷ tempo em movimento |
+| Em movimento / parado | segmentos com hora de início e fim, duração e distância; as paragens têm a posição média |
+
+## Algoritmo (igual na app e no servidor)
+
+Implementações: `mobile/lib/core/tracking/track_analyzer.dart` e `backend/app/Services/Tracks/TrackAnalyzer.php`,
+testadas com os mesmos casos em `docs/fixtures/tracks.json` (gerados por `docs/fixtures/generate_tracks.py`).
+
+1. **Filtro:** ignoram-se pontos com precisão pior que **50 m**.
+2. **Âncora contra o "tremor" do GPS:** mantém-se um ponto âncora; um ponto novo só avança a âncora quando está a
+   mais de `max(5 m, precisão da âncora)` dela — essa distância fica associada ao ponto.
+3. **Movimento:** para cada ponto *i*, a referência é o último ponto com pelo menos **30 s** de antecedência
+   (se ainda não houver 30 s de histórico, o primeiro ponto; com menos de 20 s, o estado fica por decidir e herda o
+   do ponto seguinte). Está **em movimento** se a deslocação desde a referência for ≥ `max(15 m, 2 × a pior
+   precisão dos dois pontos)` **e** a velocidade ≥ **0,5 m/s** (1,8 km/h); senão, **parado**.
+   O intervalo entre o ponto anterior e *i* recebe o estado de *i*.
+4. **Limpeza:** paragens com menos de **60 s** juntam-se ao movimento (semáforo, hesitação);
+   movimentos com menos de **30 s** entre paragens juntam-se à paragem (reposicionar-se junto a um contentor).
+5. **Segmentos e distância:** cada troca de estado fecha um segmento `{estado, início, fim, duração, distância}`,
+   sem buracos entre eles. **A distância só soma nos segmentos em movimento** — parado, a oscilação do GPS
+   (±5 m) nunca soma metros falsos. As paragens guardam a posição média.
+
+## API
+
+`POST /api/v1/tracks` — um percurso finalizado, idempotente por `uuid` (reenviar não duplica).
+
+```json
+{ "uuid": "…", "project_uuid": "…", "device_id": "…",
+  "started_at": "2026-10-02T08:00:00Z", "ended_at": "2026-10-02T12:10:00Z",
+  "points": [ { "t": "2026-10-02T08:00:04Z", "lat": 16.886, "lng": -24.988, "acc": 6, "alt": 32, "speed": 1.3 } ] }
+```
+
+Resposta: `{ "uuid", "status": "created|unchanged|rejected", "stats": { distance_m, duration_s, moving_s,
+stopped_s, stops, avg_speed_kmh, avg_moving_speed_kmh } }`. O servidor **recalcula** as estatísticas a partir dos
+pontos (fonte de verdade); a app mostra as suas durante o percurso.
