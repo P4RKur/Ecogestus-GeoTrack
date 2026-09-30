@@ -226,7 +226,7 @@ class _LivePanelState extends ConsumerState<_LivePanel> {
         child: Stack(children: [
           Listener(
             onPointerDown: (_) => _follow = false,
-            child: TrackMap(points: points, segments: stats.segments, controller: _map, live: true),
+            child: TrackMap(points: points, segments: stats.segments, samples: samples, controller: _map, live: true),
           ),
           Positioned(
             top: 12,

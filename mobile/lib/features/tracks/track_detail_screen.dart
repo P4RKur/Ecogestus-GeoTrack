@@ -35,7 +35,11 @@ class TrackDetailScreen extends ConsumerWidget {
           height: 280,
           child: points.length < 2
               ? const Center(child: Text('Sem pontos GPS suficientes para desenhar a rota.'))
-              : TrackMap(points: [for (final p in points) LatLng(p.latitude, p.longitude)], segments: segments),
+              : TrackMap(
+                  points: [for (final p in points) LatLng(p.latitude, p.longitude)],
+                  segments: segments,
+                  samples: [for (final p in points) TracksRepository.sampleOf(p)],
+                ),
         ),
         Padding(
           padding: const EdgeInsets.all(16),

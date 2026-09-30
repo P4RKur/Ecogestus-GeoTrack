@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Tracks\TrackAnalyzer;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -61,6 +62,34 @@ class Track extends Model
     public function stopSegments(): HasMany
     {
         return $this->segments()->where('state', 'stopped');
+    }
+
+    /**
+     * Troços em movimento como listas de [lat, lng] (pontos com precisão aceitável), para desenhar as
+     * setas de direção só onde o técnico se deslocava. `$maxPoints` simplifica cada troço para o ecrã.
+     *
+     * @return list<list<array{0: float, 1: float}>>
+     */
+    public function movingRuns(?int $maxPoints = null): array
+    {
+        $moving = $this->loadMissing('segments')->segments->where('state', 'moving');
+        if ($moving->isEmpty()) {
+            return [];
+        }
+
+        $points = $this->points()
+            ->where(fn ($q) => $q->whereNull('accuracy')->orWhere('accuracy', '<=', TrackAnalyzer::MAX_ACCURACY_M))
+            ->get(['recorded_at', 'latitude', 'longitude']);
+
+        return $moving->map(function (TrackSegment $s) use ($points, $maxPoints) {
+            $run = $points->filter(fn ($p) => $p->recorded_at->between($s->started_at, $s->ended_at))->values();
+            if ($maxPoints && $run->count() > $maxPoints) {
+                $step = (int) ceil($run->count() / $maxPoints);
+                $run = $run->filter(fn ($p, $i) => $i % $step === 0 || $i === $run->count() - 1)->values();
+            }
+
+            return $run->map(fn ($p) => [$p->latitude, $p->longitude])->all();
+        })->filter(fn ($run) => count($run) > 1)->values()->all();
     }
 
     /** "1 h 25 min", "12 min", "4 min 50 s", "40 s" */

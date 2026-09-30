@@ -1,22 +1,29 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 
 import '../../app/theme.dart';
+import '../../core/tracking/route_arrows.dart';
 import '../../core/tracking/track_analyzer.dart';
 
-/// Rota de um percurso: linha, início, fim/posição atual e paragens.
+/// Rota de um percurso: linha, setas de direção, início, fim/posição atual e paragens.
 class TrackMap extends StatelessWidget {
   const TrackMap({
     super.key,
     required this.points,
     required this.segments,
+    this.samples = const [],
     this.controller,
     this.live = false,
   });
 
   final List<LatLng> points;
   final List<TrackSegmentResult> segments;
+
+  /// Pontos com hora e precisão, para as setas de direção (só nos troços em movimento).
+  final List<TrackSample> samples;
   final MapController? controller;
 
   /// Em direto: o fim da linha é "estou aqui".
@@ -27,6 +34,7 @@ class TrackMap extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final center = points.isNotEmpty ? points.last : const LatLng(16.886, -24.988);
     final stops = segments.where((s) => !s.moving && s.lat != null);
+    final arrows = RouteArrows.along(RouteArrows.movingRuns(samples, segments));
 
     return FlutterMap(
       mapController: controller,
@@ -50,6 +58,7 @@ class TrackMap extends StatelessWidget {
           PolylineLayer(polylines: [
             Polyline(points: points, strokeWidth: 6, color: AppTheme.brand, borderStrokeWidth: 2, borderColor: Colors.white),
           ]),
+        if (arrows.isNotEmpty) _ArrowLayer(arrows),
         CircleLayer(circles: [
           for (final s in stops)
             CircleMarker(
@@ -74,4 +83,60 @@ class TrackMap extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Setas de direção; ao afastar o mapa, só as que ficam a [RouteArrows.minPx] píxeis umas das outras.
+class _ArrowLayer extends StatelessWidget {
+  const _ArrowLayer(this.arrows);
+
+  final List<RouteArrow> arrows;
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    final markers = <Marker>[];
+    Offset? last;
+    for (final a in arrows) {
+      final px = camera.crs.latLngToOffset(a.point, camera.zoom);
+      if (last != null && (px - last).distance < RouteArrows.minPx) continue;
+      last = px;
+      markers.add(Marker(
+        point: a.point,
+        width: 22,
+        height: 22,
+        child: IgnorePointer(
+          child: Transform.rotate(angle: a.bearing * math.pi / 180, child: const CustomPaint(painter: _ArrowPainter())),
+        ),
+      ));
+    }
+    return MarkerLayer(markers: markers);
+  }
+}
+
+/// Ponta de seta branca com contorno escuro, a apontar para cima (norte) antes de rodar.
+class _ArrowPainter extends CustomPainter {
+  const _ArrowPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 24;
+    final path = Path()
+      ..moveTo(12 * k, 3 * k)
+      ..lineTo(20 * k, 20 * k)
+      ..lineTo(12 * k, 15.5 * k)
+      ..lineTo(4 * k, 20 * k)
+      ..close();
+    canvas.drawPath(path, Paint()..color = Colors.white);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = const Color(0xFF14231C)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2 * k
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

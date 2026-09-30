@@ -36,11 +36,28 @@ testadas com os mesmos casos em `docs/fixtures/tracks.json` (gerados por `docs/f
    do ponto seguinte). Está **em movimento** se a deslocação desde a referência for ≥ `max(15 m, 2 × a pior
    precisão dos dois pontos)` **e** a velocidade ≥ **0,5 m/s** (1,8 km/h); senão, **parado**.
    O intervalo entre o ponto anterior e *i* recebe o estado de *i*.
-4. **Limpeza:** paragens com menos de **60 s** juntam-se ao movimento (semáforo, hesitação);
+4. **Limpeza:** paragens com menos de **60 s** juntam-se ao movimento (semáforo, hesitação) — **exceto se o
+   percurso não tiver nenhum movimento**: iniciar e finalizar sem sair do sítio é uma paragem, mesmo curta;
    movimentos com menos de **30 s** entre paragens juntam-se à paragem (reposicionar-se junto a um contentor).
 5. **Segmentos e distância:** cada troca de estado fecha um segmento `{estado, início, fim, duração, distância}`,
    sem buracos entre eles. **A distância só soma nos segmentos em movimento** — parado, a oscilação do GPS
    (±5 m) nunca soma metros falsos. As paragens guardam a posição média.
+
+Depois de afinar o algoritmo, `php artisan tracks:recompute` recalcula os percursos já guardados a partir dos
+pontos (os que não mudam ficam iguais).
+
+## Setas de direção no mapa
+
+Nos mapas do percurso (app e painel) e na página *Mapa* do painel, a rota leva **uma seta a cada 50 m
+percorridos**, a apontar no sentido da marcha naquele ponto:
+
+- só nos troços **em movimento** — nas paragens o GPS oscila e as setas apontariam ao acaso;
+- a direção é medida em pedaços de pelo menos 12 m, para o tremor do GPS não a baralhar;
+- rotas muito longas: no máximo 400 setas (o espaçamento cresce acima de 20 km);
+- ao afastar o mapa, só se mostram setas a pelo menos 45 píxeis umas das outras; ao aproximar, aparecem todas.
+
+Código: `backend/public/js/geotrack/route-arrows.js` (painel) e `mobile/lib/core/tracking/route_arrows.dart` (app) —
+mantê-los iguais.
 
 ## API
 

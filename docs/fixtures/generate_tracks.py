@@ -132,6 +132,18 @@ def case_driving():
     }
 
 
+def case_short_stationary():
+    w = Walker(7, step=6)
+    w.emit(acc=8)
+    w.stay(50)  # iniciou e finalizou sem sair do sítio: é paragem, mesmo com menos de 60 s
+    return w.points, {
+        'distance_m': [0, 0],
+        'segments': ['stopped'],
+        'moving_s': [0, 0],
+        'stops': 1,
+    }
+
+
 CASES = {
     'a pé em linha reta': case_walk_straight,
     'andar, parar 5 min, andar': case_walk_stop_walk,
@@ -139,6 +151,7 @@ CASES = {
     'pontos com má precisão ignorados': case_bad_accuracy_ignored,
     'paragem curta junta-se ao movimento': case_short_stop_merged,
     'de carro e paragem no fim': case_driving,
+    'percurso curto sem sair do sítio': case_short_stationary,
 }
 
 out = []

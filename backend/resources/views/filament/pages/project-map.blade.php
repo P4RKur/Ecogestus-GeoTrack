@@ -39,14 +39,18 @@
             map: null,
             layer: null,
             tracksLayer: null,
+            arrows: [],
             renderTracks(tracks) {
                 this.tracksLayer.clearLayers();
+                this.arrows.forEach(a => a.remove());
+                this.arrows = [];
                 tracks.forEach(t => {
                     const label = document.createElement('div');
                     const title = document.createElement('div'); title.textContent = t.label; label.appendChild(title);
                     const a = document.createElement('a'); a.href = t.url; a.textContent = 'Abrir percurso →'; a.style.fontWeight = '600';
                     label.appendChild(a);
                     L.polyline(t.line, { color: '#1B6B4A', weight: 4, opacity: .8 }).bindPopup(label).addTo(this.tracksLayer);
+                    this.arrows.push(GeoTrackArrows.add(this.map, t.runs));
                     t.stops.forEach(s => {
                         const el = document.createElement('span'); el.textContent = s.label;
                         L.circleMarker([s.lat, s.lng], { radius: 7, color: '#FFFFFF', weight: 2, fillColor: '#C8741E', fillOpacity: 1 })

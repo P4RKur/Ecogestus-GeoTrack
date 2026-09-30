@@ -90,9 +90,11 @@ class TrackAnalyzer
         }
         $runs = $this->coalesce($runs);
 
-        // 4. limpeza: paragens curtas → movimento; movimentos curtos entre paragens → paragem
+        // 4. limpeza: paragens curtas → movimento (só se o percurso tiver movimento: um percurso
+        // curto sem sair do sítio é uma paragem); movimentos curtos entre paragens → paragem
+        $hasMoving = in_array('moving', array_column($runs, 'state'), true);
         foreach ($runs as &$r) {
-            if ($r['state'] === 'stopped' && $r['end'] - $r['start'] < self::MIN_STOP_S) {
+            if ($hasMoving && $r['state'] === 'stopped' && $r['end'] - $r['start'] < self::MIN_STOP_S) {
                 $r['state'] = 'moving';
             }
         }

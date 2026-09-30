@@ -181,7 +181,7 @@ class ProjectMap extends Page
         $tz = config('geotrack.display_timezone');
 
         return $project->tracks()
-            ->with(['user:id,uuid,name', 'stopSegments'])
+            ->with(['user:id,uuid,name', 'stopSegments', 'segments'])
             ->when($this->technician, fn ($q) => $q->whereHas('user', fn ($u) => $u->where('uuid', $this->technician)))
             ->latest('started_at')
             ->limit(self::MAX_TRACKS)
@@ -199,6 +199,7 @@ class ProjectMap extends Page
                     'label' => $t->user->name.' · '.$t->started_at->timezone($tz)->format('d/m/Y H:i')
                         .' · '.Track::formatDistance($t->distance_m).' · '.Track::formatDuration($t->duration_s),
                     'url' => TrackResource::getUrl('view', ['record' => $t]),
+                    'runs' => $t->movingRuns(self::MAX_TRACK_POINTS),
                     'stops' => $t->stopSegments->map(fn ($s) => [
                         'lat' => $s->latitude,
                         'lng' => $s->longitude,

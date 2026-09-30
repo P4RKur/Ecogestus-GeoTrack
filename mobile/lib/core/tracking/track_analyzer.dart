@@ -143,9 +143,11 @@ class TrackAnalyzer {
     ];
     runs = _coalesce(runs);
 
-    // 4. limpeza
+    // 4. limpeza: paragens curtas → movimento (só se o percurso tiver movimento: um percurso
+    // curto sem sair do sítio é uma paragem); movimentos curtos entre paragens → paragem
+    final hasMoving = runs.any((r) => r.moving);
     for (final r in runs) {
-      if (!r.moving && r.end - r.start < minStopS) r.moving = true;
+      if (hasMoving && !r.moving && r.end - r.start < minStopS) r.moving = true;
     }
     runs = _coalesce(runs);
     for (var k = 1; k < runs.length - 1; k++) {

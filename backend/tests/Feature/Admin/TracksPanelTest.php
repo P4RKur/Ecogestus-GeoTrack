@@ -46,4 +46,57 @@ class TracksPanelTest extends TestCase
             ->assertOk()
             ->assertCanSeeTableRecords([$track]);
     }
+
+    public function test_direction_arrows_only_on_moving_runs(): void
+    {
+        $carlos = $this->technician();
+        $project = $this->saoVicente([$carlos]);
+        $points = collect(json_decode(file_get_contents(base_path('../docs/fixtures/tracks.json')), true))
+            ->firstWhere('name', 'andar, parar 5 min, andar')['points'];
+
+        Sanctum::actingAs($carlos);
+        $this->postJson('/api/v1/tracks', [
+            'uuid' => (string) Str::uuid7(), 'project_uuid' => $project->uuid,
+            'started_at' => $points[0]['t'], 'ended_at' => end($points)['t'], 'points' => $points,
+        ])->assertOk();
+        $track = Track::firstOrFail();
+
+        // 2 troços em movimento (antes e depois da paragem); os pontos da paragem ficam de fora
+        $runs = $track->movingRuns();
+        $this->assertCount(2, $runs);
+        $this->assertLessThan(count($points), array_sum(array_map('count', $runs)));
+        $this->assertLessThanOrEqual(50, count($track->movingRuns(50)[0]));
+
+        $this->actingAs($this->admin());
+        Livewire::test(ViewTrack::class, ['record' => $track->getRouteKey()])
+            ->assertSee('GeoTrackArrows.add', false)
+            ->assertSee('sentido do percurso');
+    }
+
+    public function test_recompute_command_updates_stats_from_points(): void
+    {
+        $carlos = $this->technician();
+        $project = $this->saoVicente([$carlos]);
+        $points = collect(json_decode(file_get_contents(base_path('../docs/fixtures/tracks.json')), true))
+            ->firstWhere('name', 'percurso curto sem sair do sítio')['points'];
+
+        Sanctum::actingAs($carlos);
+        $this->postJson('/api/v1/tracks', [
+            'uuid' => (string) Str::uuid7(), 'project_uuid' => $project->uuid,
+            'started_at' => $points[0]['t'], 'ended_at' => end($points)['t'], 'points' => $points,
+        ])->assertOk()->assertJsonPath('stats.moving_s', 0)->assertJsonPath('stats.stops', 1);
+
+        // simula estatísticas antigas (algoritmo anterior) e recalcula
+        $track = Track::firstOrFail();
+        $track->update(['moving_s' => 48, 'stopped_s' => 0, 'stops' => 0]);
+        $track->segments()->update(['state' => 'moving']);
+
+        $this->artisan('tracks:recompute')->expectsOutputToContain('1 percurso(s) alterado(s)')->assertSuccessful();
+        $track->refresh();
+        $this->assertSame(0, $track->moving_s);
+        $this->assertSame(1, $track->stops);
+        $this->assertSame(['stopped'], $track->segments()->pluck('state')->all());
+
+        $this->artisan('tracks:recompute')->expectsOutputToContain('0 percurso(s) alterado(s)');
+    }
 }

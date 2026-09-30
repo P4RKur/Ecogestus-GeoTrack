@@ -87,18 +87,7 @@ class TrackUploadService
                 ])->all());
             }
 
-            foreach ($result['segments'] as $i => $s) {
-                $track->segments()->create([
-                    'position' => $i,
-                    'state' => $s['state'],
-                    'started_at' => Carbon::createFromTimestamp($s['start']),
-                    'ended_at' => Carbon::createFromTimestamp($s['end']),
-                    'duration_s' => $s['duration_s'],
-                    'distance_m' => $s['distance_m'],
-                    'latitude' => $s['lat'],
-                    'longitude' => $s['lng'],
-                ]);
-            }
+            $this->writeSegments($track, $result['segments']);
 
             AuditLogger::log('track.created', $track, $project, [
                 'distance_m' => $result['distance_m'], 'duration_s' => $result['duration_s'],
@@ -108,6 +97,48 @@ class TrackUploadService
         });
 
         return ['uuid' => $track->uuid, 'status' => 'created', 'stats' => $this->stats($track)];
+    }
+
+    /**
+     * Volta a calcular estatísticas e segmentos a partir dos pontos guardados
+     * (depois de uma afinação do algoritmo). Devolve true se algo mudou.
+     */
+    public function recompute(Track $track): bool
+    {
+        $points = $track->points()->get()->map(fn ($p) => [
+            't' => $p->recorded_at->getTimestamp(),
+            'lat' => (float) $p->latitude,
+            'lng' => (float) $p->longitude,
+            'acc' => $p->accuracy !== null ? (float) $p->accuracy : null,
+        ])->all();
+        $result = $this->analyzer->analyze($points);
+
+        $before = $this->stats($track);
+        DB::transaction(function () use ($track, $result) {
+            $track->update(collect($result)->only([
+                'distance_m', 'duration_s', 'moving_s', 'stopped_s', 'stops', 'avg_speed_kmh', 'avg_moving_speed_kmh',
+            ])->all());
+            $track->segments()->delete();
+            $this->writeSegments($track, $result['segments']);
+        });
+
+        return $before != $this->stats($track->refresh());
+    }
+
+    private function writeSegments(Track $track, array $segments): void
+    {
+        foreach ($segments as $i => $s) {
+            $track->segments()->create([
+                'position' => $i,
+                'state' => $s['state'],
+                'started_at' => Carbon::createFromTimestamp($s['start']),
+                'ended_at' => Carbon::createFromTimestamp($s['end']),
+                'duration_s' => $s['duration_s'],
+                'distance_m' => $s['distance_m'],
+                'latitude' => $s['lat'],
+                'longitude' => $s['lng'],
+            ]);
+        }
     }
 
     public function stats(Track $t): array
