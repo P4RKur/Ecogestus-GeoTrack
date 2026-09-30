@@ -13,6 +13,8 @@
  *   4. APAGUE o ficheiro do alojamento logo a seguir (contém a palavra-passe da base de dados).
  *
  * Não altera nada: só lê informação e faz consultas "SELECT". Nunca mostra palavras-passe.
+ *
+ * Compatível com PHP 7.0+ de propósito: serve também para descobrir que versão uma pasta está a usar.
  */
 
 const ACCESS_TOKEN = 'b365bf2c7f60d10d8e234573';
@@ -54,12 +56,12 @@ function bytes(string $ini): int
     $v = trim($ini);
     $n = (int) $v;
 
-    return match (strtolower(substr($v, -1))) {
-        'g' => $n * 1024 ** 3,
-        'm' => $n * 1024 ** 2,
-        'k' => $n * 1024,
-        default => $n,
-    };
+    switch (strtolower(substr($v, -1))) {
+        case 'g': return $n * 1024 ** 3;
+        case 'm': return $n * 1024 ** 2;
+        case 'k': return $n * 1024;
+        default: return $n;
+    }
 }
 
 /** Remove palavras-passe de mensagens de erro. */
@@ -74,17 +76,14 @@ function clean(string $message, array $secrets): string
 
 // ------------------------------------------------------------------ 1. PHP
 
-row('PHP', 'Versão do PHP', version_compare(PHP_VERSION, '8.2.0', '>='), PHP_VERSION, 'precisa de 8.2 ou superior');
+row('PHP', 'Versão do PHP', version_compare(PHP_VERSION, '8.2.0', '>='), PHP_VERSION,
+    'o GeoTrack precisa de 8.2+ (na pasta dele; o resto do site pode continuar noutra versão)');
 
 foreach (['pdo_pgsql', 'pdo_mysql', 'intl', 'gd', 'zip', 'fileinfo', 'mbstring', 'bcmath', 'xmlwriter', 'curl', 'openssl'] as $ext) {
     $needed = ! in_array($ext, ['pdo_pgsql', 'pdo_mysql'], true);
     row('PHP', "Extensão {$ext}", extension_loaded($ext) ? true : ($needed ? false : null),
         extension_loaded($ext) ? 'ativa' : 'em falta',
-        match ($ext) {
-            'pdo_pgsql' => 'para PostgreSQL (Neon)',
-            'pdo_mysql' => 'para MySQL (plano B)',
-            default => '',
-        });
+        $ext === 'pdo_pgsql' ? 'para PostgreSQL (Neon)' : ($ext === 'pdo_mysql' ? 'para MySQL (plano B)' : ''));
 }
 
 $mem = ini_get('memory_limit');
@@ -241,7 +240,7 @@ if (MYSQL_DATABASE !== '') {
 
 // ------------------------------------------------------------------ resultado
 
-$fails = array_filter($rows, fn ($r) => $r['ok'] === false);
+$fails = array_filter($rows, function ($r) { return $r['ok'] === false; });
 ?>
 <!doctype html>
 <html lang="pt">
