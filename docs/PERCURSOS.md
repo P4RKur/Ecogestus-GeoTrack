@@ -55,3 +55,19 @@ testadas com os mesmos casos em `docs/fixtures/tracks.json` (gerados por `docs/f
 Resposta: `{ "uuid", "status": "created|unchanged|rejected", "stats": { distance_m, duration_s, moving_s,
 stopped_s, stops, avg_speed_kmh, avg_moving_speed_kmh } }`. O servidor **recalcula** as estatísticas a partir dos
 pontos (fonte de verdade); a app mostra as suas durante o percurso.
+
+## Exportação de mapas
+
+Na página **Mapa** do painel, *Exportar mapa* descarrega o que o mapa mostra (projeto e técnico selecionados);
+na página de um percurso, *Exportar* descarrega só esse percurso. Serviço: `App\Services\Export\MapExporter`.
+
+| Formato | Registos | Percursos | Paragens | Uso |
+|---|---|---|---|---|
+| GPX 1.1 | `<wpt>` com resumo e respostas em `<desc>` | `<trk>` com todos os pontos (hora, altitude) | `<wpt>` | GPS, OsmAnd, Garmin, QGIS |
+| KML 2.2 | pasta *Registos*, respostas em `ExtendedData` e tabela no balão | pasta *Percursos*, linha verde | pontos laranja dentro do percurso | Google Earth, My Maps, QGIS |
+| KMZ | KML comprimido (`doc.kml` num zip) | | | o mais leve para enviar |
+| GeoJSON | `Point` (`tipo: registo`) com as respostas | `LineString` | `Point` com `tipo: paragem` | QGIS, ArcGIS, web |
+
+Os pontos com precisão pior que 50 m ficam de fora das linhas, como no cálculo. O ecrã do painel simplifica cada
+linha (≤ 400 pontos); os ficheiros exportados levam todos. Cada exportação fica no registo de auditoria
+(`project.map_exported`, `track.exported`).

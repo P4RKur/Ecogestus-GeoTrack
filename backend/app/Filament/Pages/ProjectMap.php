@@ -4,10 +4,20 @@ namespace App\Filament\Pages;
 
 use App\Filament\Resources\Records\RecordResource;
 use App\Filament\Resources\Records\Tables\RecordsTable;
+use App\Filament\Resources\Tracks\TrackResource;
 use App\Models\Project;
 use App\Models\Record;
+use App\Models\Track;
+use App\Models\User;
+use App\Services\Export\MapExporter;
+use App\Services\Tracks\TrackAnalyzer;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Livewire\Attributes\Url;
 use UnitEnum;
@@ -38,6 +48,14 @@ class ProjectMap extends Page
     #[Url(as: 'tecnico')]
     public ?string $technician = null;
 
+    #[Url(as: 'percursos')]
+    public bool $showTracks = false;
+
+    /** Máximo de percursos desenhados e de pontos por linha no ecrã (a exportação leva todos os pontos). */
+    public const MAX_TRACKS = 200;
+
+    public const MAX_TRACK_POINTS = 400;
+
     public function mount(): void
     {
         $this->project ??= Project::query()->notArchived()->where('status', 'active')->orderBy('name')->value('uuid')
@@ -46,7 +64,55 @@ class ProjectMap extends Page
 
     public function updated(): void
     {
-        $this->dispatch('map-data', points: $this->points());
+        $this->dispatch('map-data', points: $this->points(), tracks: $this->tracks());
+    }
+
+    /** "Exportar mapa" (GPX/KML/KMZ/GeoJSON): exatamente o que o mapa mostra — projeto e técnico escolhidos. */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('exportMap')
+                ->label('Exportar mapa')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->disabled(fn () => $this->currentProject() === null)
+                ->modalHeading(fn () => 'Exportar mapa — '.($this->currentProject()?->name ?? ''))
+                ->modalDescription(fn () => $this->technician
+                    ? 'Só os pontos e percursos do técnico selecionado.'
+                    : 'Todos os pontos com localização do projeto.')
+                ->modalSubmitActionLabel('Descarregar')
+                ->fillForm(fn () => ['format' => 'kmz', 'tracks' => $this->showTracks, 'stops' => true])
+                ->schema([
+                    Radio::make('format')
+                        ->label('Formato')
+                        ->options(MapExporter::FORMATS)
+                        ->descriptions([
+                            'gpx' => 'GPS e apps de navegação (Garmin, OsmAnd), QGIS.',
+                            'kml' => 'Google Earth, Google My Maps, QGIS.',
+                            'kmz' => 'KML comprimido: o mais prático para Google Earth e para enviar por email.',
+                            'geojson' => 'QGIS, ArcGIS e aplicações web.',
+                        ])
+                        ->required(),
+                    Toggle::make('tracks')->label('Incluir percursos (linhas)')->live(),
+                    Toggle::make('stops')->label('Incluir as paragens dos percursos')
+                        ->visible(fn (Get $get) => (bool) $get('tracks')),
+                ])
+                ->action(function (array $data) {
+                    $file = app(MapExporter::class)->export(
+                        $this->currentProject(),
+                        $data['format'],
+                        $this->technician ? User::where('uuid', $this->technician)->first() : null,
+                        includeTracks: (bool) ($data['tracks'] ?? false),
+                        includeStops: (bool) ($data['stops'] ?? false),
+                        by: auth()->user(),
+                    );
+
+                    Notification::make()->success()
+                        ->title("{$file['records']} registos e {$file['tracks']} percursos exportados.")
+                        ->send();
+
+                    return response()->download($file['path'], $file['name'])->deleteFileAfterSend();
+                }),
+        ];
     }
 
     public function getProjectOptions(): array
@@ -58,8 +124,18 @@ class ProjectMap extends Page
     {
         $project = $this->currentProject();
 
-        return $project ? $project->records()->join('users', 'users.id', '=', 'records.user_id')
-            ->distinct()->orderBy('users.name')->pluck('users.name', 'users.uuid')->all() : [];
+        if (! $project) {
+            return [];
+        }
+
+        // Quem tem registos ou percursos neste projeto.
+        return User::query()
+            ->where(fn ($q) => $q
+                ->whereIn('id', $project->records()->select('user_id'))
+                ->orWhereIn('id', $project->tracks()->select('user_id')))
+            ->orderBy('name')
+            ->pluck('name', 'uuid')
+            ->all();
     }
 
     public function currentProject(): ?Project
@@ -88,9 +164,49 @@ class ProjectMap extends Page
                 'code' => $r->code,
                 'title' => RecordsTable::title($r),
                 'user' => $r->user->name,
-                'date' => $r->client_created_at?->format('d/m/Y H:i'),
+                'date' => $r->client_created_at?->timezone(config('geotrack.display_timezone'))->format('d/m/Y H:i'),
                 'conflict' => $r->has_conflict,
                 'url' => RecordResource::getUrl('view', ['record' => $r]),
             ])->all();
+    }
+
+    /** Percursos para desenhar (linhas simplificadas para o ecrã). @return list<array<string, mixed>> */
+    public function tracks(): array
+    {
+        $project = $this->currentProject();
+        if (! $project || ! $this->showTracks) {
+            return [];
+        }
+
+        $tz = config('geotrack.display_timezone');
+
+        return $project->tracks()
+            ->with(['user:id,uuid,name', 'stopSegments'])
+            ->when($this->technician, fn ($q) => $q->whereHas('user', fn ($u) => $u->where('uuid', $this->technician)))
+            ->latest('started_at')
+            ->limit(self::MAX_TRACKS)
+            ->get()
+            ->map(function (Track $t) use ($tz) {
+                $points = $t->points()
+                    ->where(fn ($q) => $q->whereNull('accuracy')->orWhere('accuracy', '<=', TrackAnalyzer::MAX_ACCURACY_M))
+                    ->get(['latitude', 'longitude']);
+                $step = max(1, (int) ceil($points->count() / self::MAX_TRACK_POINTS));
+                $line = $points->filter(fn ($p, $i) => $i % $step === 0 || $i === $points->count() - 1)
+                    ->map(fn ($p) => [$p->latitude, $p->longitude])->values()->all();
+
+                return [
+                    'line' => $line,
+                    'label' => $t->user->name.' · '.$t->started_at->timezone($tz)->format('d/m/Y H:i')
+                        .' · '.Track::formatDistance($t->distance_m).' · '.Track::formatDuration($t->duration_s),
+                    'url' => TrackResource::getUrl('view', ['record' => $t]),
+                    'stops' => $t->stopSegments->map(fn ($s) => [
+                        'lat' => $s->latitude,
+                        'lng' => $s->longitude,
+                        'label' => 'Paragem '.$s->started_at->timezone($tz)->format('H:i').'–'.$s->ended_at->timezone($tz)->format('H:i')
+                            .' · '.Track::formatDuration($s->duration_s),
+                    ])->all(),
+                ];
+            })
+            ->all();
     }
 }

@@ -21,6 +21,10 @@
                 </x-filament::input.select>
             </x-filament::input.wrapper>
         </label>
+        <label style="display:flex;align-items:center;gap:.5rem;padding-bottom:.55rem;cursor:pointer">
+            <x-filament::input.checkbox wire:model.live="showTracks" />
+            <span style="font-size:.875rem;font-weight:500">Mostrar percursos</span>
+        </label>
         @php $count = count($this->points()); @endphp
         <span style="font-size:.875rem;opacity:.75;padding-bottom:.5rem">
             {{ number_format($count, 0, ',', '.') }} registos com localização
@@ -34,8 +38,25 @@
          x-data="{
             map: null,
             layer: null,
-            render(points) {
+            tracksLayer: null,
+            renderTracks(tracks) {
+                this.tracksLayer.clearLayers();
+                tracks.forEach(t => {
+                    const label = document.createElement('div');
+                    const title = document.createElement('div'); title.textContent = t.label; label.appendChild(title);
+                    const a = document.createElement('a'); a.href = t.url; a.textContent = 'Abrir percurso →'; a.style.fontWeight = '600';
+                    label.appendChild(a);
+                    L.polyline(t.line, { color: '#1B6B4A', weight: 4, opacity: .8 }).bindPopup(label).addTo(this.tracksLayer);
+                    t.stops.forEach(s => {
+                        const el = document.createElement('span'); el.textContent = s.label;
+                        L.circleMarker([s.lat, s.lng], { radius: 7, color: '#FFFFFF', weight: 2, fillColor: '#C8741E', fillOpacity: 1 })
+                            .bindPopup(el).addTo(this.tracksLayer);
+                    });
+                });
+            },
+            render(points, tracks = []) {
                 this.layer.clearLayers();
+                this.renderTracks(tracks);
                 const markers = points.map(p => {
                     const m = L.marker([p.lat, p.lng], p.conflict ? { opacity: .75 } : {});
                     // Popup construído com nós DOM (textContent) — dados do terreno nunca viram HTML.
@@ -52,15 +73,19 @@
                     return m;
                 });
                 this.layer.addLayers(markers);
-                if (markers.length) this.map.fitBounds(this.layer.getBounds(), { padding: [30, 30], maxZoom: 18 });
+                const bounds = L.latLngBounds([]);
+                if (markers.length) bounds.extend(this.layer.getBounds());
+                if (tracks.length) bounds.extend(this.tracksLayer.getBounds());
+                if (bounds.isValid()) this.map.fitBounds(bounds, { padding: [30, 30], maxZoom: 18 });
             },
             init() {
                 this.map = L.map(this.$refs.map).setView([16.88, -24.99], 12);
                 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(this.map);
+                this.tracksLayer = L.featureGroup().addTo(this.map);
                 this.layer = L.markerClusterGroup({ maxClusterRadius: 50 });
                 this.map.addLayer(this.layer);
-                this.render(@js($this->points()));
-                Livewire.on('map-data', ({ points }) => this.render(points));
+                this.render(@js($this->points()), @js($this->tracks()));
+                Livewire.on('map-data', ({ points, tracks }) => this.render(points, tracks));
             }
          }">
         <div x-ref="map" style="height:70vh;min-height:24rem;width:100%;border-radius:.75rem;z-index:0"></div>

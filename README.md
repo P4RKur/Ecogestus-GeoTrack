@@ -38,7 +38,11 @@ php artisan test
   Publicar nova versão (só o responsável), Transferir responsável
 - **Registos** — todos os projetos, filtros por projeto/técnico/data/conflito; detalhe com fotografias, mapa,
   respostas, histórico; *Editar respostas* e *Resolver conflito*
-- **Mapa** — pontos do projeto selecionado, agrupados, filtro por técnico
+- **Percursos** — percursos dos técnicos (mapa, tempo, distância, velocidade média, paragens com horas);
+  ver [docs/PERCURSOS.md](docs/PERCURSOS.md)
+- **Mapa** — pontos do projeto selecionado, agrupados, filtro por técnico, interruptor *Mostrar percursos*;
+  botão **Exportar mapa** em GPX, KML, KMZ ou GeoJSON com o que o mapa mostra (projeto e técnico escolhidos,
+  percursos e paragens opcionais). Cada percurso também se exporta sozinho na sua página
 - **Exportações** — Excel (folhas Registos, Fotografias, Perguntas), CSV (";", abre no Excel PT) e GeoJSON;
   um, vários ou todos os projetos (com `project_id`/`project_name`); filtros por período e técnico; respostas em
   texto legível ou em códigos internos. Também no botão *Exportar* da página do projeto
