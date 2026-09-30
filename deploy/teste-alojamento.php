@@ -153,6 +153,21 @@ if (NEON_URL === '') {
             'o alojamento não deixa sair para o PostgreSQL: opção Neon inviável (ou pedir ao suporte)');
     }
 
+    // "Network is unreachable" pode ser só IPv6 sem rede: tentar também diretamente pelo IPv4.
+    if (! $sock && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+        $t0 = microtime(true);
+        $sock4 = @fsockopen($ip, $port, $errno4, $errstr4, 8);
+        if ($sock4) {
+            fclose($sock4);
+            $sock = true;
+            row('Neon', "Porta {$port} por IPv4 ({$ip})", true, 'aberta ('.ms(microtime(true) - $t0).')',
+                'o bloqueio era só no IPv6: a ligação faz-se por IPv4');
+        } else {
+            row('Neon', "Porta {$port} por IPv4 ({$ip})", false, "bloqueada ({$errno4} {$errstr4})",
+                'bloqueio da firewall do alojamento: pedir ao suporte para abrir a saída TCP 5432');
+        }
+    }
+
     if ($sock !== false && extension_loaded('pdo_pgsql')) {
         // Clientes PostgreSQL antigos não enviam o nome do servidor (SNI): o Neon precisa então do "endpoint".
         $endpoint = explode('.', $host)[0];
@@ -161,6 +176,10 @@ if (NEON_URL === '') {
             "pgsql:host={$host};port={$port};dbname={$db};sslmode=require",
             "pgsql:host={$host};port={$port};dbname={$db};sslmode=require;options='endpoint={$endpoint}'",
         ];
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            // hostaddr força o IPv4; host continua a ser usado para o certificado SSL
+            $attempts[] = "pgsql:host={$host};hostaddr={$ip};port={$port};dbname={$db};sslmode=require;options='endpoint={$endpoint}'";
+        }
         $pdo = null;
         $lastError = '';
         foreach ($attempts as $i => $dsn) {
