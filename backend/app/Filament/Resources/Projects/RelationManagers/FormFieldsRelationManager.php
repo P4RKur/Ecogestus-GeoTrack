@@ -222,6 +222,7 @@ class FormFieldsRelationManager extends RelationManager
                 CreateAction::make()
                     ->label('Nova pergunta')
                     ->modalHeading('Nova pergunta')
+                    ->createAnotherAction(fn (Action $action) => $action->label('Criar e adicionar nova'))
                     ->visible($editable)
                     ->mutateDataUsing(fn (array $data) => $this->toModel($data, null)),
             ])

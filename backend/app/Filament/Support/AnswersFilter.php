@@ -10,6 +10,7 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Support\Enums\Alignment;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\Indicator;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +38,7 @@ class AnswersFilter
                     ->hiddenLabel()
                     ->defaultItems(0)
                     ->addActionLabel('Filtrar por resposta')
+                    ->addActionAlignment(Alignment::Start)
                     ->reorderable(false)
                     ->itemLabel(fn (array $state, $livewire) => $catalog($livewire)[$state['field'] ?? '']['label'] ?? null)
                     ->schema([

@@ -223,4 +223,19 @@ class AdminPanelTest extends TestCase
         $this->assertSame('Técnico', $record->fresh()->form_data['localidade']);
         $this->assertFalse($record->fresh()->has_conflict);
     }
+
+    public function test_portuguese_labels_for_filters_and_create_another(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');
+
+        $rm = Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p, 'pageClass' => ViewProject::class]);
+        $create = collect($rm->instance()->getTable()->getHeaderActions())
+            ->first(fn ($a) => $a instanceof \Filament\Actions\CreateAction);
+        $this->assertSame('Criar e adicionar nova', $create->getCreateAnotherAction()->getLabel());
+
+        Livewire::test(ListRecords::class)
+            ->assertSee('Repor')
+            ->assertDontSee('Repôr')
+            ->assertSee('Filtrar por resposta');
+    }
 }
