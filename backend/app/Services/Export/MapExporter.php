@@ -165,7 +165,7 @@ class MapExporter
     private function trackSummary(Track $t): string
     {
         return Track::formatDistance($t->distance_m).' · '.Track::formatDuration($t->duration_s)
-            .' · média '.number_format($t->avg_speed_kmh, 1, ',', '.').' km/h · '.$t->stops.' paragem(ns)';
+            .' · vel. média em movimento '.number_format($t->avg_moving_speed_kmh, 1, ',', '.').' km/h · '.$t->stops.' paragem(ns)';
     }
 
     private function stopTitle(TrackSegment $s): string
@@ -469,7 +469,7 @@ class MapExporter
                         'duracao_s' => $t->duration_s,
                         'em_movimento_s' => $t->moving_s,
                         'parado_s' => $t->stopped_s,
-                        'velocidade_media_kmh' => $t->avg_speed_kmh,
+                        'velocidade_media_movimento_kmh' => $t->avg_moving_speed_kmh,
                         'paragens' => $t->stops,
                     ],
                 ]);

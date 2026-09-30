@@ -20,7 +20,7 @@ enviado ao servidor e fica também guardado no telemóvel.
 | Rota | pontos GPS (lat, lng, precisão, altitude, velocidade, hora), um a cada ~5 s |
 | Tempo de percurso | fim − início |
 | Distância | soma das deslocações entre pontos "âncora" (ver algoritmo) |
-| Velocidade média | distância ÷ tempo total (km/h); também **em movimento**: distância ÷ tempo em movimento |
+| Velocidade média do percurso em movimento | distância ÷ tempo **em movimento** (km/h): as paragens não baixam a média. É o valor mostrado na app, no painel e nas exportações. A API também devolve `avg_speed_kmh` (distância ÷ tempo total) |
 | Em movimento / parado | segmentos com hora de início e fim, duração e distância; as paragens têm a posição média |
 
 ## Algoritmo (igual na app e no servidor)

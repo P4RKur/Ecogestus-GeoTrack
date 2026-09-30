@@ -49,7 +49,7 @@ class TracksScreen extends ConsumerWidget {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 leading: const Icon(Icons.route),
                 title: Text(formatDay(t.startedAt), style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${formatDuration(t.durationS)} · ${formatDistance(t.distanceM)} · ${formatSpeed(t.avgSpeedKmh)}'),
+                subtitle: Text('${formatDuration(t.durationS)} · ${formatDistance(t.distanceM)} · ${formatSpeed(t.avgMovingSpeedKmh)} em movimento'),
                 trailing: Icon(
                   switch (t.syncState) {
                     SyncState.synced => Icons.cloud_done_outlined,
@@ -273,7 +273,7 @@ class _LivePanelState extends ConsumerState<_LivePanel> {
           ]),
           const SizedBox(height: 10),
           Row(children: [
-            _Stat(label: 'Velocidade média', value: formatSpeed(stats.avgSpeedKmh)),
+            _Stat(label: 'Velocidade média do percurso em movimento', value: formatSpeed(stats.avgMovingSpeedKmh)),
             const SizedBox(width: 10),
             _Stat(label: 'Estado', value: status, small: true),
           ]),

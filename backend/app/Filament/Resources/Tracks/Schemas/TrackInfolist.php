@@ -29,8 +29,9 @@ class TrackInfolist
                         TextEntry::make('duration_s')->label('Duração')->formatStateUsing($dur),
                         TextEntry::make('distance_m')->label('Distância')->weight('bold')
                             ->formatStateUsing(fn ($state) => Track::formatDistance((float) $state)),
-                        TextEntry::make('avg_speed_kmh')->label('Velocidade média')->formatStateUsing($kmh),
-                        TextEntry::make('avg_moving_speed_kmh')->label('Média em movimento')->formatStateUsing($kmh),
+                        // Distância ÷ tempo em movimento: as paragens não baixam a média.
+                        TextEntry::make('avg_moving_speed_kmh')->label('Velocidade média do percurso em movimento')->formatStateUsing($kmh)
+                            ->columnSpan(['default' => 2, 'md' => 2]),
                         TextEntry::make('moving_s')->label('Em movimento')->formatStateUsing($dur),
                         TextEntry::make('stopped_s')->label('Parado')->formatStateUsing($dur),
                         TextEntry::make('stops')->label('Paragens'),

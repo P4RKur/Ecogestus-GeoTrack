@@ -42,8 +42,7 @@ class TrackDetailScreen extends ConsumerWidget {
           child: Wrap(spacing: 10, runSpacing: 10, children: [
             _Fact('Duração', formatDuration(track.durationS)),
             _Fact('Distância', formatDistance(track.distanceM)),
-            _Fact('Velocidade média', formatSpeed(track.avgSpeedKmh)),
-            _Fact('Média em movimento', formatSpeed(track.avgMovingSpeedKmh)),
+            _Fact('Velocidade média do percurso em movimento', formatSpeed(track.avgMovingSpeedKmh)),
             _Fact('Em movimento', formatDuration(track.movingS)),
             _Fact('Parado', '${formatDuration(track.stoppedS)} · ${track.stops} paragens'),
           ]),

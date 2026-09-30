@@ -26,7 +26,7 @@ class TracksTable
                     ->formatStateUsing(fn ($state) => Track::formatDuration((int) $state)),
                 TextColumn::make('distance_m')->label('Distância')->sortable()
                     ->formatStateUsing(fn ($state) => Track::formatDistance((float) $state)),
-                TextColumn::make('avg_speed_kmh')->label('Vel. média')
+                TextColumn::make('avg_moving_speed_kmh')->label('Vel. média em movimento')->sortable()
                     ->formatStateUsing(fn ($state) => number_format((float) $state, 1, ',', '.').' km/h'),
                 TextColumn::make('moving_s')->label('Em movimento')->toggleable()
                     ->formatStateUsing(fn ($state) => Track::formatDuration((int) $state)),
