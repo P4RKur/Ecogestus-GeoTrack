@@ -8,7 +8,7 @@ use App\Enums\UserRole;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Forms\FormPublisher;
-use App\Services\Forms\Templates\ContentoresTemplate;
+use App\Services\Forms\Templates\EcopontosTemplate;
 use Illuminate\Database\Seeder;
 
 /**
@@ -31,14 +31,15 @@ class DatabaseSeeder extends Seeder
             'name' => $t[1], 'password' => 'password', 'role' => UserRole::Technician, 'initials' => $t[2],
         ]));
 
-        $project = Project::firstOrCreate(['code_prefix' => 'SV', 'name' => 'São Vicente — Levantamento de Contentores 2026'], [
-            'description' => 'Levantamento e georreferenciação de contentores e caracterização dos pontos de recolha.',
+        $project = Project::firstOrCreate(['code_prefix' => 'SV', 'name' => 'São Vicente (Madeira) — Registo de Ecopontos 2026'], [
+            'description' => 'Registo dos pontos de recolha do Município: tipo de ponto e número de contentores de 800 L de cada fileira. '
+                .'A localização GPS e a fotografia são registadas automaticamente.',
             'client' => 'Câmara Municipal de São Vicente',
-            'country' => 'Cabo Verde',
+            'country' => 'Portugal',
             'municipality' => 'São Vicente',
-            'location' => 'São Vicente, Cabo Verde',
+            'location' => 'São Vicente, Madeira',
             'start_date' => '2026-10-01',
-            'end_date' => '2026-11-30',
+            'end_date' => null,
             'status' => ProjectStatus::Active,
             'settings' => Project::DEFAULT_SETTINGS,
             'created_by' => $ana->id,
@@ -46,7 +47,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         if (! $project->formFields()->exists()) {
-            $project->formFields()->createMany(ContentoresTemplate::fields());
+            $project->formFields()->createMany(EcopontosTemplate::fields());
         }
         $publisher->publish($project, $ana);
 
