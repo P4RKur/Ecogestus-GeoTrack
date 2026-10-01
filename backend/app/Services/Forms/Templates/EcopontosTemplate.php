@@ -22,6 +22,8 @@ class EcopontosTemplate
                 'ecoponto_incompleto' => 'Ecoponto incompleto',
                 'outro' => 'Outro',
             ])],
+            // só aparece (e só é guardado) quando o tipo de ponto é "Outro"
+            ['tipo_ponto_outro', 'Qual?', 'text', null, false, ['all' => [['field' => 'tipo_ponto', 'op' => 'eq', 'value' => 'outro']]]],
             ['contentores_indiferenciados', 'N.º de contentores de indiferenciados (800 L)', 'counter'],
             ['contentores_papel_cartao', 'N.º de contentores de papel/cartão (800 L)', 'counter'],
             ['contentores_embalagens', 'N.º de contentores de embalagens (800 L)', 'counter'],
@@ -34,8 +36,9 @@ class EcopontosTemplate
             'field_key' => $f[0],
             'label' => $f[1],
             'type' => $f[2],
-            'required' => true,
+            'required' => $f[4] ?? true,
             'options' => $f[3] ?? null,
+            'conditional_logic' => $f[5] ?? null,
             // contadores: nunca negativos; 0 é uma resposta válida (o técnico confirma-a com um toque)
             'config' => $f[2] === 'counter' ? ['min' => 0] : null,
             'help_text' => $f[2] === 'counter' ? 'Indique 0 se não existir nenhum.' : null,
