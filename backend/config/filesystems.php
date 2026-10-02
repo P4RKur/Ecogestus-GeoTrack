@@ -47,6 +47,22 @@ return [
             'report' => false,
         ],
 
+        // Cópias de segurança da base de dados (Backblaze B2 em produção; docs/GUIA-PRODUCAO.md).
+        'backups' => env('BACKUP_S3_BUCKET') ? [
+            'driver' => 's3',
+            'key' => env('BACKUP_S3_KEY'),
+            'secret' => env('BACKUP_S3_SECRET'),
+            'region' => env('BACKUP_S3_REGION', 'eu-central-003'),
+            'bucket' => env('BACKUP_S3_BUCKET'),
+            'endpoint' => env('BACKUP_S3_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'throw' => true,
+        ] : [
+            'driver' => 'local',
+            'root' => storage_path('app/backups'),
+            'throw' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

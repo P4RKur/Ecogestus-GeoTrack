@@ -22,7 +22,7 @@
                 const stops = @js($stops);
                 const runs = @js($runs);
                 const map = L.map(this.$refs.map, { scrollWheelZoom: false });
-                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+                L.tileLayer(@js(config('geotrack.map_tiles_url')), { maxZoom: 19, attribution: @js(config('geotrack.map_tiles_attribution')) }).addTo(map);
                 const route = L.polyline(line, { color: '#1B6B4A', weight: 5, opacity: .9 }).addTo(map);
                 L.circleMarker(line[0], { radius: 9, color: '#FFFFFF', weight: 3, fillColor: '#1E8E3E', fillOpacity: 1 })
                     .bindTooltip('Início').addTo(map);

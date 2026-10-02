@@ -9,8 +9,8 @@
         init() {
             const p = @js($point);
             const map = L.map(this.$refs.map, { scrollWheelZoom: false }).setView([p.lat, p.lng], 18);
-            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19, attribution: '© OpenStreetMap'
+            L.tileLayer(@js(config('geotrack.map_tiles_url')), {
+                maxZoom: 19, attribution: @js(config('geotrack.map_tiles_attribution'))
             }).addTo(map);
             if (p.acc) L.circle([p.lat, p.lng], { radius: p.acc, color: '#1B6B4A', weight: 1, fillOpacity: .12 }).addTo(map);
             L.marker([p.lat, p.lng]).addTo(map);

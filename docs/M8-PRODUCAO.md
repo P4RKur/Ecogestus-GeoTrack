@@ -2,7 +2,8 @@
 
 > Objetivo: técnicos a usar o GeoTrack no terreno, com rede móvel, sem o PC de desenvolvimento.
 > Endereço pretendido para o painel: **`https://ecogestus.com/geotrack/admin`**.
-> Estado em 2026-09-29: plano, por decidir o alojamento (§1).
+> Estado em 2026-10-01: **decidido** — Hetzner Cloud (4 GB, x86) + Coolify em `geotrack.ecogestus.com`, ~5–6 €/mês.
+> O cPanel não serve (sem PostgreSQL de saída nem SSH). **Passos completos: [GUIA-PRODUCAO.md](GUIA-PRODUCAO.md).**
 
 ## 0. O que é preciso pôr "na internet"
 

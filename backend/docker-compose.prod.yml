@@ -1,0 +1,105 @@
+# EcoGestus GeoTrack — produção no Coolify (build pack "Docker Compose", base directory /backend).
+# As variáveis ${...} preenchem-se no separador "Environment Variables" do Coolify (docs/GUIA-PRODUCAO.md).
+# No Coolify, o domínio do serviço "app" é: https://geotrack.ecogestus.com:8080 (a porta interna).
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+  volumes:
+    - storage:/var/www/html/storage/app
+  environment: &env
+    APP_NAME: "EcoGestus GeoTrack"
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_KEY: ${APP_KEY}
+    APP_URL: ${APP_URL}
+    APP_LOCALE: pt
+    APP_FALLBACK_LOCALE: en
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: warning
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_DATABASE: geotrack
+    DB_USERNAME: geotrack
+    DB_PASSWORD: ${DB_PASSWORD}
+    SESSION_DRIVER: database
+    SESSION_SECURE_COOKIE: "true"
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    FILESYSTEM_DISK: local
+    PHOTOS_DISK: local
+    DISPLAY_TIMEZONE: Europe/Lisbon
+    MAIL_MAILER: ${MAIL_MAILER:-log}
+    MAIL_HOST: ${MAIL_HOST:-}
+    MAIL_PORT: ${MAIL_PORT:-587}
+    MAIL_SCHEME: ${MAIL_SCHEME:-smtp}
+    MAIL_USERNAME: ${MAIL_USERNAME:-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-geotrack@ecogestus.com}
+    MAIL_FROM_NAME: "EcoGestus GeoTrack"
+    BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+    BACKUP_S3_KEY: ${BACKUP_S3_KEY:-}
+    BACKUP_S3_SECRET: ${BACKUP_S3_SECRET:-}
+    BACKUP_S3_REGION: ${BACKUP_S3_REGION:-eu-central-003}
+    BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+    MAP_TILES_URL: ${MAP_TILES_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+    MAP_TILES_ATTRIBUTION: ${MAP_TILES_ATTRIBUTION:-© OpenStreetMap}
+
+services:
+  # Painel e API (Nginx + PHP-FPM na porta 8080). Ao arrancar aplica as migrações.
+  app:
+    <<: *app
+    environment:
+      <<: *env
+      AUTORUN_ENABLED: "true"
+      AUTORUN_LARAVEL_STORAGE_LINK: "false"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  # Tarefas em segundo plano (fila).
+  worker:
+    <<: *app
+    command: ["php", "/var/www/html/artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    stop_signal: SIGTERM
+    healthcheck:
+      test: ["CMD", "healthcheck-queue"]
+      start_period: 20s
+
+  # Tarefas agendadas (cópia de segurança diária às 03:15).
+  scheduler:
+    <<: *app
+    command: ["php", "/var/www/html/artisan", "schedule:work"]
+    stop_signal: SIGTERM
+    healthcheck:
+      test: ["CMD", "healthcheck-schedule"]
+      start_period: 20s
+
+  # PostgreSQL 16 + PostGIS. Só acessível dentro desta rede (sem porta pública).
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: geotrack
+      POSTGRES_USER: geotrack
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geotrack -d geotrack"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  storage:
+  pgdata:

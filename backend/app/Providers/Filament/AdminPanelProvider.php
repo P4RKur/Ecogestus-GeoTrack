@@ -26,6 +26,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->passwordReset() // email com link; em produção usa a conta SMTP do domínio (docs/GUIA-PRODUCAO.md)
             ->brandName('EcoGestus GeoTrack')
             ->brandLogo(fn () => view('filament.brand'))
             ->darkModeBrandLogo(fn () => view('filament.brand', ['dark' => true]))

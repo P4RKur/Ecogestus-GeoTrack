@@ -84,7 +84,7 @@
             },
             init() {
                 this.map = L.map(this.$refs.map).setView([16.88, -24.99], 12);
-                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(this.map);
+                L.tileLayer(@js(config('geotrack.map_tiles_url')), { maxZoom: 19, attribution: @js(config('geotrack.map_tiles_attribution')) }).addTo(this.map);
                 this.tracksLayer = L.featureGroup().addTo(this.map);
                 this.layer = L.markerClusterGroup({ maxClusterRadius: 50 });
                 this.map.addLayer(this.layer);

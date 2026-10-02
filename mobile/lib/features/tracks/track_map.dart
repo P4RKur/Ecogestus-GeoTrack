@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 import '../../app/theme.dart';
 import '../../core/tracking/route_arrows.dart';
 import '../../core/tracking/track_analyzer.dart';
+import '../../core/config.dart';
 
 /// Rota de um percurso: linha, setas de direção, início, fim/posição atual e paragens.
 class TrackMap extends StatelessWidget {
@@ -50,7 +51,7 @@ class TrackMap extends StatelessWidget {
       ),
       children: [
         TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          urlTemplate: AppConfig.tilesUrl,
           userAgentPackageName: 'com.ecogestus.geotrack',
           maxNativeZoom: 19,
         ),
@@ -79,7 +80,7 @@ class TrackMap extends StatelessWidget {
               borderStrokeWidth: 3,
             ),
         ]),
-        const SimpleAttributionWidget(source: Text('© OpenStreetMap')),
+        const SimpleAttributionWidget(source: Text(AppConfig.tilesAttribution)),
       ],
     );
   }

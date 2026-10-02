@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../../core/config.dart';
 
 /// Mapa base. Sem Internet os mosaicos não carregam, mas os pontos continuam
 /// visíveis sobre fundo neutro (mosaicos offline: Fase 2, ver ARQUITETURA §5).
@@ -37,12 +38,12 @@ class GeoMap extends StatelessWidget {
       ),
       children: [
         TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          urlTemplate: AppConfig.tilesUrl,
           userAgentPackageName: 'com.ecogestus.geotrack',
           maxNativeZoom: 19,
         ),
         ...children,
-        const SimpleAttributionWidget(source: Text('© OpenStreetMap')),
+        const SimpleAttributionWidget(source: Text(AppConfig.tilesAttribution)),
       ],
     );
   }

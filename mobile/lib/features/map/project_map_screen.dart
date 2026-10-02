@@ -9,6 +9,7 @@ import '../../app/theme.dart';
 import '../../core/db/app_database.dart';
 import '../../shared/widgets/geo_map.dart';
 import '../records/records_list_screen.dart';
+import '../../core/config.dart';
 
 /// Registos do projeto no mapa (só deste projeto). Os meus a verde, da equipa a cinzento,
 /// por sincronizar a laranja.
@@ -48,7 +49,7 @@ class ProjectMapScreen extends ConsumerWidget {
       ),
       children: [
         TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          urlTemplate: AppConfig.tilesUrl,
           userAgentPackageName: 'com.ecogestus.geotrack',
           maxNativeZoom: 19,
         ),
@@ -70,7 +71,7 @@ class ProjectMapScreen extends ConsumerWidget {
               ),
             ),
         ]),
-        const SimpleAttributionWidget(source: Text('© OpenStreetMap')),
+        const SimpleAttributionWidget(source: Text(AppConfig.tilesAttribution)),
       ],
     );
   }
