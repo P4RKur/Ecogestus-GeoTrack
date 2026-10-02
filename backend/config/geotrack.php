@@ -7,6 +7,9 @@ return [
     // Fuso horário em que o painel mostra as datas (a base de dados guarda sempre UTC).
     'display_timezone' => env('DISPLAY_TIMEZONE', 'Europe/Lisbon'),
 
+    // Endereços onde o painel responde (vazio = todos). Ex.: "localhost,127.0.0.1" com um túnel só para a API.
+    'panel_hosts' => env('PANEL_HOSTS', ''),
+
     // Mosaicos dos mapas do painel. OpenStreetMap serve para pouco tráfego; com mais uso,
     // um fornecedor com chave (ex.: MapTiler) — ver docs/GUIA-PRODUCAO.md.
     'map_tiles_url' => env('MAP_TILES_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
