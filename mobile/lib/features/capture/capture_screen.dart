@@ -446,7 +446,7 @@ class _CameraStepState extends State<_CameraStep> with WidgetsBindingObserver {
       SizedBox(
         height: 92,
         child: widget.photos.isEmpty
-            ? const Center(child: Text('Fotografe o contentor / local. A localização é fixada na 1.ª foto.'))
+            ? const Center(child: Text('Fotografe o local. A localização é fixada na 1.ª foto.'))
             : ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.all(8),
