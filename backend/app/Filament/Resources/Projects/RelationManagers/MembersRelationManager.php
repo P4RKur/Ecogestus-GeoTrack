@@ -36,6 +36,14 @@ class MembersRelationManager extends RelationManager
             ->required();
     }
 
+    /** O papel do utilizador neste projeto, lido da tabela intermédia. */
+    private static function projectRole(Model $record): ?ProjectRole
+    {
+        $role = $record->pivot?->role ?? $record->getAttribute('pivot_role');
+
+        return $role instanceof ProjectRole ? $role : ProjectRole::tryFrom((string) $role);
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->components([self::roleSelect()]);
@@ -53,9 +61,10 @@ class MembersRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('name')->label('Nome')->searchable()->sortable(),
                 TextColumn::make('email')->label('Email')->searchable(),
-                // Numa relação N:N o Filament expõe as colunas da tabela intermédia: 'role' é o papel no projeto.
-                TextColumn::make('role')->label('Papel no projeto')->badge()
-                    ->formatStateUsing(fn ($state) => ($state instanceof ProjectRole ? $state : ProjectRole::from($state))->label()),
+                // Papel NO PROJETO (tabela intermédia). Não ler 'role' direto: é também o perfil da conta
+                // (users.role = admin/technician) e um administrador na equipa partia esta coluna.
+                TextColumn::make('project_role')->label('Papel no projeto')->badge()
+                    ->state(fn (Model $record) => self::projectRole($record)?->label()),
                 TextColumn::make('last_seen_at')->label('Última sincronização')->since()->placeholder('Nunca'),
             ])
             ->headerActions([
@@ -69,7 +78,13 @@ class MembersRelationManager extends RelationManager
                         changes: ['users' => (array) $data['recordId'], 'role' => $data['role']])),
             ])
             ->recordActions([
-                EditAction::make()->label('Papel'),
+                EditAction::make()->label('Papel')
+                    ->fillForm(fn (Model $record) => ['role' => self::projectRole($record)?->value])
+                    ->using(function (Model $record, array $data) {
+                        $this->getOwnerRecord()->members()->updateExistingPivot($record->getKey(), ['role' => $data['role']]);
+
+                        return $record;
+                    }),
                 DetachAction::make()
                     ->label('Remover')
                     ->modalDescription('O projeto deixa de aparecer na app deste utilizador (depois de sincronizar os registos que tiver pendentes).')

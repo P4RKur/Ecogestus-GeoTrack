@@ -3,7 +3,9 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\FieldType;
+use App\Enums\ProjectRole;
 use App\Enums\ProjectStatus;
+use App\Enums\UserRole;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\ProjectMap;
 use App\Filament\Resources\Projects\Pages\CreateProject;
@@ -17,6 +19,7 @@ use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\Project;
 use App\Models\Record;
 use App\Services\Projects\ProjectManager;
+use Filament\Actions\CreateAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -189,6 +192,30 @@ class AdminPanelTest extends TestCase
         $this->assertSame('manager', $p->members()->whereKey($maria->id)->first()->pivot->role->value);
     }
 
+    public function test_team_with_an_admin_shows_project_roles_not_account_roles(): void
+    {
+        // Um administrador (perfil da conta "admin") como gestor do projeto partia a lista da equipa.
+        $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');
+        $nuno = $this->technician(['name' => 'Nuno Tomás']);
+        $p->members()->attach([$this->admin->id => ['role' => 'manager'], $nuno->id => ['role' => 'technician']]);
+
+        $rm = Livewire::test(MembersRelationManager::class, ['ownerRecord' => $p, 'pageClass' => ViewProject::class])
+            ->assertOk()
+            ->assertSee('Nuno Tomás')
+            ->assertTableColumnStateSet('project_role', ProjectRole::Manager->label(), $this->admin)
+            ->assertTableColumnStateSet('project_role', ProjectRole::Technician->label(), $nuno);
+
+        // Editar o papel lê e grava o papel no projeto; o perfil da conta não muda.
+        $rm->mountTableAction('edit', $this->admin)
+            ->assertTableActionDataSet(['role' => 'manager'])
+            ->setTableActionData(['role' => 'viewer'])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame('viewer', $p->members()->whereKey($this->admin->id)->first()->pivot->role->value);
+        $this->assertSame(UserRole::Admin, $this->admin->fresh()->role);
+    }
+
     public function test_record_view_edit_answers_and_resolve_conflict(): void
     {
         $carlos = $this->technician();
@@ -230,7 +257,7 @@ class AdminPanelTest extends TestCase
 
         $rm = Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p, 'pageClass' => ViewProject::class]);
         $create = collect($rm->instance()->getTable()->getHeaderActions())
-            ->first(fn ($a) => $a instanceof \Filament\Actions\CreateAction);
+            ->first(fn ($a) => $a instanceof CreateAction);
         $this->assertSame('Criar e adicionar nova', $create->getCreateAnotherAction()->getLabel());
 
         Livewire::test(ListRecords::class)
