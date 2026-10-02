@@ -64,6 +64,28 @@ Comum a todos os tipos: texto de ajuda, obrigatória, condição "mostrar se…"
 
 Sempre automáticos em qualquer projeto: **fotografias do registo, GPS, técnico, data/hora e projeto** (campos base, ponto 14).
 
+## 3.1 Valores por omissão das perguntas obrigatórias
+
+Num **registo novo**, cada pergunta **obrigatória** já vem preenchida; o técnico pode sempre alterar.
+Perguntas opcionais começam vazias. Ao editar um registo existente nada é preenchido.
+
+| Tipo | Valor por omissão |
+|---|---|
+| Contador | o mínimo (0 se não houver) |
+| Percentagem / escala | o mínimo (0 se não houver) |
+| Número inteiro / decimal | o mínimo, se definido; senão **N/A** |
+| Sim / Não | **Não** |
+| Opção única | a primeira opção (a primeira visível, se a primeira foi retirada) |
+| Opção múltipla | só a primeira opção |
+| Data / Hora | a data / a hora do momento |
+| Texto, texto longo, telefone, email | **N/A** |
+| Classificação | nenhum (o técnico escolhe) |
+| Nota, fotografia, GPS | não se aplica |
+
+**N/A** ("não se aplica") é uma resposta válida, escrita exatamente assim, só para números, textos, telefone e
+email (`FieldType::NOT_APPLICABLE` no servidor, `kNotApplicable` na app). Nos campos numéricos da app há um botão
+**N/A** para voltar a ele; nas exportações aparece como texto.
+
 ## 4. Regra técnica
 
 Qualquer tipo novo tem de ser suportado **em simultâneo** no validador do servidor

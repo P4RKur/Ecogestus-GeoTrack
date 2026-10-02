@@ -48,6 +48,15 @@ enum FieldType: string
         };
     }
 
+    /** Resposta "não se aplica": valor por omissão das perguntas obrigatórias de números e textos (docs/FORMULARIOS.md). */
+    public const NOT_APPLICABLE = 'N/A';
+
+    /** Tipos que aceitam "N/A" como resposta. */
+    public function acceptsNotApplicable(): bool
+    {
+        return in_array($this, [self::Integer, self::Decimal, self::Text, self::LongText, self::Phone, self::Email], true);
+    }
+
     public function hasOptions(): bool
     {
         return in_array($this, [self::SingleSelect, self::MultiSelect], true);

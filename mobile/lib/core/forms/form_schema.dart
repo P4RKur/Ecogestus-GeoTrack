@@ -85,6 +85,45 @@ enum FieldType {
 
   /// Estes tipos vivem nas colunas do registo / tabela de fotos, ou não têm resposta (nota).
   bool get storedOutsideFormData => this == photo || this == gps || this == note;
+
+  /// Aceitam "N/A" ("não se aplica") como resposta — igual a FieldType::acceptsNotApplicable no servidor.
+  bool get acceptsNotApplicable =>
+      this == integer || this == decimal || this == text || this == longText || this == phone || this == email;
+}
+
+/// Resposta "não se aplica" (docs/FORMULARIOS.md).
+const kNotApplicable = 'N/A';
+
+/// Valores por omissão das perguntas OBRIGATÓRIAS num registo novo (docs/FORMULARIOS.md, "Valores por omissão").
+/// O técnico pode sempre alterá-los; perguntas opcionais começam vazias.
+class FormDefaults {
+  const FormDefaults._();
+
+  static Map<String, dynamic> forNewRecord(FormSchema schema, {DateTime? now}) {
+    final t = now ?? DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final out = <String, dynamic>{};
+
+    for (final f in schema.fields) {
+      if (!f.required || f.type.storedOutsideFormData) continue;
+      final offered = f.options.where((o) => !o.hidden);
+      final value = switch (f.type) {
+        FieldType.counter => (f.min ?? 0).toInt(),
+        FieldType.slider => f.min ?? 0,
+        FieldType.integer => f.min?.toInt() ?? kNotApplicable,
+        FieldType.decimal => f.min ?? kNotApplicable,
+        FieldType.boolean => false,
+        FieldType.singleSelect => offered.isEmpty ? null : offered.first.value,
+        FieldType.multiSelect => offered.isEmpty ? null : [offered.first.value],
+        FieldType.date => '${t.year}-${two(t.month)}-${two(t.day)}',
+        FieldType.time => '${two(t.hour)}:${two(t.minute)}',
+        FieldType.text || FieldType.longText || FieldType.phone || FieldType.email => kNotApplicable,
+        _ => null, // classificação, tipos desconhecidos: o técnico escolhe
+      };
+      if (value != null) out[f.key] = value;
+    }
+    return out;
+  }
 }
 
 class FormFieldDef {
@@ -162,6 +201,7 @@ class FormValidator {
         continue;
       }
       bool inRange(num n, num? min, num? max) => (min == null || n >= min) && (max == null || n <= max);
+      if (v == kNotApplicable && f.type.acceptsNotApplicable) continue;
       final ok = switch (f.type) {
         FieldType.integer => v is int && inRange(v, f.min, f.max),
         FieldType.counter => v is int && inRange(v, f.min ?? 0, f.max),

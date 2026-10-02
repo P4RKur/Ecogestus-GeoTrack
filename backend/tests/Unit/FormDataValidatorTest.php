@@ -66,4 +66,24 @@ class FormDataValidatorTest extends TestCase
         $this->assertSame([], $note['errors']);
         $this->assertSame([], $note['data']);
     }
+
+    /** Mesmos casos que FormDefaults/FormValidator na app (docs/FORMULARIOS.md, "Valores por omissão"). */
+    public function test_not_applicable_is_accepted_only_for_numbers_and_texts(): void
+    {
+        $v = new FormDataValidator(new ConditionEvaluator);
+        $one = fn (string $type) => new ProjectFormVersion(['schema' => ['sections' => [['key' => 's', 'label' => 'S', 'fields' => [
+            ['key' => 'x', 'label' => 'X', 'required' => true, 'type' => $type, 'options' => [['value' => 'a', 'label' => 'A']]],
+        ]]]]]);
+
+        foreach (['integer', 'decimal', 'text', 'long_text', 'phone', 'email'] as $type) {
+            $r = $v->validate($one($type), ['x' => 'N/A']);
+            $this->assertSame([], $r['errors'], $type);
+            $this->assertSame('N/A', $r['data']['x'], $type);
+        }
+        foreach (['counter', 'slider', 'rating', 'boolean', 'single_select', 'multi_select', 'date', 'time'] as $type) {
+            $this->assertArrayHasKey('x', $v->validate($one($type), ['x' => 'N/A'])['errors'], $type);
+        }
+        // só a grafia exata: "n/a" num número continua a ser um valor inválido
+        $this->assertArrayHasKey('x', $v->validate($one('integer'), ['x' => 'n/a'])['errors']);
+    }
 }

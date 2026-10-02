@@ -64,6 +64,10 @@ class FormDataValidator
     /** @return array{0: bool, 1: mixed} */
     private function cast(FieldType $type, mixed $v, array $field): array
     {
+        if ($v === FieldType::NOT_APPLICABLE && $type->acceptsNotApplicable()) {
+            return [true, FieldType::NOT_APPLICABLE];
+        }
+
         // Os valores das opções são sempre texto. Formulários antigos podem ter "120" guardado
         // como número 120 (o PHP converte chaves numéricas), por isso comparamos como texto.
         $allowed = array_map('strval', array_column($field['options'] ?? [], 'value'));

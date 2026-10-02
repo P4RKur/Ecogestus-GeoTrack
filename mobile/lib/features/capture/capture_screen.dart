@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
@@ -41,6 +42,9 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
   FormVersion? _form;
   Map<String, dynamic> _settings = const {};
   Map<String, dynamic> _data = {};
+
+  /// Valores por omissão das obrigatórias (FormDefaults): um registo só com eles conta como "por preencher".
+  Map<String, dynamic> _defaults = const {};
   Map<String, String> _errors = {};
   bool _saving = false;
   GpsAvailability? _gpsAvailability;
@@ -67,6 +71,10 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       _settings = decodeJson(project.settingsJson);
       _form = form;
       _schema = form == null ? null : FormSchema.fromJson(decodeJson(form.schemaJson));
+      if (_schema != null) {
+        _defaults = FormDefaults.forNewRecord(_schema!);
+        _data = Map.of(_defaults);
+      }
       _gpsAvailability = availability;
     });
   }
@@ -152,7 +160,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
   }
 
   Future<bool> _confirmDiscard() async {
-    if (_photos.isEmpty && _data.isEmpty) return true;
+    if (_photos.isEmpty && jsonEncode(_data) == jsonEncode(_defaults)) return true;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(

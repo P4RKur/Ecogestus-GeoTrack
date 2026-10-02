@@ -415,16 +415,30 @@ class _TextInput extends StatefulWidget {
 
 class _TextInputState extends State<_TextInput> {
   late final _ctrl = TextEditingController(text: widget.value?.toString() ?? '');
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    // Ao tocar num "N/A" pré-preenchido, fica todo selecionado: escrever substitui-o.
+    _focus.addListener(() {
+      if (_focus.hasFocus && _ctrl.text == kNotApplicable) {
+        _ctrl.selection = TextSelection(baseOffset: 0, extentOffset: _ctrl.text.length);
+      }
+    });
+  }
 
   @override
   void dispose() {
     _ctrl.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
   Object? _parse(String s) {
     final t = s.trim();
     if (t.isEmpty) return null;
+    if (t.toUpperCase() == kNotApplicable && widget.field.type.acceptsNotApplicable) return kNotApplicable;
     return switch (widget.field.type) {
       FieldType.integer => int.tryParse(t) ?? t,
       FieldType.decimal => double.tryParse(t.replaceAll(',', '.')) ?? t,
@@ -439,6 +453,7 @@ class _TextInputState extends State<_TextInput> {
 
     return TextField(
       controller: _ctrl,
+      focusNode: _focus,
       minLines: type == FieldType.longText ? 3 : 1,
       maxLines: type == FieldType.longText ? 8 : 1,
       keyboardType: switch (type) {
@@ -458,8 +473,22 @@ class _TextInputState extends State<_TextInput> {
         helperText: widget.field.helpText,
         errorText: widget.error,
         suffixText: widget.field.unit,
+        // Volta a "N/A" com um toque (o teclado numérico não tem letras).
+        suffixIcon: widget.field.required && type.acceptsNotApplicable && _ctrl.text != kNotApplicable
+            ? TextButton(
+                onPressed: () {
+                  _ctrl.text = kNotApplicable;
+                  widget.onChanged(kNotApplicable);
+                  setState(() {});
+                },
+                child: const Text(kNotApplicable),
+              )
+            : null,
       ),
-      onChanged: (s) => widget.onChanged(_parse(s)),
+      onChanged: (s) {
+        widget.onChanged(_parse(s));
+        setState(() {}); // mostra/esconde o botão N/A
+      },
     );
   }
 }

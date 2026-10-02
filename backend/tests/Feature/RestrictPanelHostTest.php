@@ -11,6 +11,7 @@ class RestrictPanelHostTest extends TestCase
 
     public function test_panel_open_everywhere_by_default(): void
     {
+        config(['geotrack.panel_hosts' => '']); // independente do .env de desenvolvimento
         $this->get('http://exemplo.trycloudflare.com/admin/login')->assertOk();
     }
 

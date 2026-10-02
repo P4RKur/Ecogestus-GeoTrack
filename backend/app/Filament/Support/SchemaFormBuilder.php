@@ -81,21 +81,32 @@ class SchemaFormBuilder
         $options = collect($f['options'] ?? [])->mapWithKeys(fn ($o) => [(string) $o['value'] => $o['label']])->all();
         $cfg = $f['config'] ?? [];
 
+        // Números, email e telefone aceitam também "N/A"; mínimos, máximos e formatos são verificados
+        // pelo FormDataValidator ao gravar (as mesmas regras da app).
+        $numberOrNa = fn (bool $decimal) => function (string $attribute, mixed $value, \Closure $fail) use ($decimal) {
+            $ok = $value === null || $value === '' || $value === FieldType::NOT_APPLICABLE
+                || ($decimal ? is_numeric($value) : filter_var($value, FILTER_VALIDATE_INT) !== false);
+            $ok || $fail($decimal ? 'Escreva um número ou N/A.' : 'Escreva um número inteiro ou N/A.');
+        };
+
         $component = match ($type) {
             FieldType::LongText => Textarea::make($path)->rows(3)->columnSpanFull(),
-            FieldType::Integer, FieldType::Counter, FieldType::Rating => TextInput::make($path)->integer()
+            FieldType::Integer => TextInput::make($path)->rule(fn () => $numberOrNa(false))->suffix($cfg['unit'] ?? null)
+                ->helperText('Número inteiro ou N/A'),
+            FieldType::Decimal => TextInput::make($path)->rule(fn () => $numberOrNa(true))->suffix($cfg['unit'] ?? null)
+                ->helperText('Número ou N/A'),
+            FieldType::Counter, FieldType::Rating => TextInput::make($path)->integer()
                 ->minValue($type === FieldType::Rating ? 1 : ($cfg['min'] ?? null))
                 ->maxValue($type === FieldType::Rating ? ($cfg['max'] ?? 5) : ($cfg['max'] ?? null))
                 ->suffix($cfg['unit'] ?? null),
-            FieldType::Decimal, FieldType::Slider => TextInput::make($path)->numeric()
+            FieldType::Slider => TextInput::make($path)->numeric()
                 ->minValue($cfg['min'] ?? null)->maxValue($cfg['max'] ?? null)->suffix($cfg['unit'] ?? ($type === FieldType::Slider ? '%' : null)),
             FieldType::Boolean => ToggleButtons::make($path)->boolean('Sim', 'Não')->inline()->grouped(),
             FieldType::SingleSelect => Select::make($path)->options($options),
             FieldType::MultiSelect => CheckboxList::make($path)->options($options)->columns(2)->columnSpanFull(),
             FieldType::Date => DatePicker::make($path)->native(false)->displayFormat('d/m/Y'),
             FieldType::Time => TimePicker::make($path)->seconds(false),
-            FieldType::Email => TextInput::make($path)->email(),
-            FieldType::Phone => TextInput::make($path)->tel(),
+            FieldType::Email, FieldType::Phone => TextInput::make($path)->helperText('ou N/A'),
             default => TextInput::make($path),
         };
 

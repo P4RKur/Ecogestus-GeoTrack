@@ -216,6 +216,27 @@ class AdminPanelTest extends TestCase
         $this->assertSame(UserRole::Admin, $this->admin->fresh()->role);
     }
 
+    public function test_panel_accepts_not_applicable_in_number_and_text_answers(): void
+    {
+        $carlos = $this->technician();
+        $project = $this->saoVicente([$carlos]);
+        Sanctum::actingAs($carlos);
+        $this->postJson('/api/v1/sync/push', ['records' => [$this->recordPayload($project)]])->assertOk();
+        $record = Record::firstOrFail();
+
+        $this->actingAs($this->admin);
+        $answers = ['contentor_numero' => 'N/A', 'circuito' => 'N/A', 'separa_vidro' => 0, 'contentor_existe' => 1] + $record->form_data;
+        Livewire::test(ViewRecord::class, ['record' => $record->getRouteKey()])
+            ->callAction('editAnswers', ['answers' => $answers])
+            ->assertHasNoFormErrors();
+        $this->assertSame('N/A', $record->fresh()->form_data['contentor_numero']);
+        $this->assertSame('N/A', $record->fresh()->form_data['circuito']);
+
+        Livewire::test(ViewRecord::class, ['record' => $record->getRouteKey()])
+            ->callAction('editAnswers', ['answers' => ['contentor_numero' => 'muitos'] + $answers])
+            ->assertHasFormErrors(['answers.contentor_numero']);
+    }
+
     public function test_record_view_edit_answers_and_resolve_conflict(): void
     {
         $carlos = $this->technician();
