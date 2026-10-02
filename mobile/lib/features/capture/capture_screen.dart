@@ -593,7 +593,7 @@ class _LocationStepState extends State<_LocationStep> {
                 borderRadius: BorderRadius.circular(10),
                 child: const Padding(
                   padding: EdgeInsets.all(10),
-                  child: Text('Toque no mapa no local exato do contentor.', style: TextStyle(color: Colors.white)),
+                  child: Text('Toque no mapa no local exato do ponto.', style: TextStyle(color: Colors.white)),
                 ),
               ),
             ),
