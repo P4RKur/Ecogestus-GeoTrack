@@ -18,6 +18,7 @@ use App\Filament\Resources\Records\Pages\ViewRecord;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\Project;
 use App\Models\Record;
+use App\Services\Forms\FormDataValidator;
 use App\Services\Projects\ProjectManager;
 use Filament\Actions\CreateAction;
 use Filament\Actions\Testing\TestAction;
@@ -80,6 +81,41 @@ class AdminPanelTest extends TestCase
         $this->assertSame($this->admin->id, $p->owner_id);
         $this->assertGreaterThan(10, $p->formFields()->count());
         $this->assertTrue($p->members()->whereKey($joao->id)->exists());
+    }
+
+    public function test_editor_condition_on_a_counter_compares_numbers(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');
+        $rm = fn () => Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p, 'pageClass' => ViewProject::class]);
+
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'N.º de contentores de vidro', 'type' => FieldType::Counter->value,
+            'section_label' => 'Ponto', 'required' => true,
+        ])->assertHasNoFormErrors();
+
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Volume dos contentores de vidro', 'type' => FieldType::SingleSelect->value,
+            'section_label' => 'Ponto', 'required' => true,
+            'options' => [['label' => '120 L', 'value' => ''], ['label' => '240 L', 'value' => '']],
+            'show_if_field' => 'n_o_de_contentores_de_vidro', 'show_if_op' => 'gt', 'show_if_number' => '0',
+        ])->assertHasNoFormErrors();
+
+        $volume = $p->formFields()->where('field_key', 'volume_dos_contentores_de_vidro')->firstOrFail();
+        $this->assertEquals(['all' => [['field' => 'n_o_de_contentores_de_vidro', 'op' => 'gt', 'value' => 0]]], $volume->conditional_logic);
+        $this->assertSame(0, $volume->conditional_logic['all'][0]['value']); // número, não texto
+
+        // ao reabrir, o editor mostra a mesma condição
+        $rm()->mountTableAction('edit', $volume)
+            ->assertTableActionDataSet(['show_if_field' => 'n_o_de_contentores_de_vidro', 'show_if_op' => 'gt', 'show_if_number' => 0]);
+
+        // e a condição funciona: escondida com 0 contentores, visível com 1
+        app(ProjectManager::class)->activate($p->fresh(), $this->admin);
+        $form = $p->fresh()->currentFormVersion;
+        $validator = app(FormDataValidator::class);
+        $sem = $validator->validate($form, ['n_o_de_contentores_de_vidro' => 0]);
+        $this->assertArrayNotHasKey('volume_dos_contentores_de_vidro', $sem['errors']);
+        $com = $validator->validate($form, ['n_o_de_contentores_de_vidro' => 1]);
+        $this->assertArrayHasKey('volume_dos_contentores_de_vidro', $com['errors']);
     }
 
     public function test_editor_creates_question_with_options_config_and_condition(): void

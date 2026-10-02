@@ -22,13 +22,13 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 /**
@@ -157,14 +157,19 @@ class FormFieldsRelationManager extends RelationManager
                             Select::make('show_if_field')
                                 ->label('Pergunta')
                                 ->options(fn (?ProjectFormField $record) => $project->formFields()
-                                    ->whereIn('type', [FieldType::SingleSelect, FieldType::MultiSelect, FieldType::Boolean])
+                                    ->whereIn('type', [...self::CHOICE_SOURCES, ...self::NUMBER_SOURCES])
                                     ->when($record, fn ($q) => $q->whereKeyNot($record->id))
                                     ->orderBy('order')
                                     ->pluck('label', 'field_key'))
-                                ->live(),
+                                ->live()
+                                // ao trocar de pergunta, a condição volta ao primeiro teste que faz sentido para o seu tipo
+                                ->afterStateUpdated(fn (Set $set, ?string $state) => $set('show_if_op', $this->isNumberSource($state) ? 'gt' : 'is')),
                             Select::make('show_if_op')
                                 ->label('Condição')
-                                ->options(['is' => 'é', 'is_not' => 'não é', 'filled' => 'está respondida'])
+                                ->options(fn (Get $get) => $this->isNumberSource($get('show_if_field'))
+                                    ? ['gt' => 'é maior que', 'gte' => 'é maior ou igual a', 'eq' => 'é igual a',
+                                        'lt' => 'é menor que', 'lte' => 'é menor ou igual a', 'filled' => 'está respondida']
+                                    : ['is' => 'é', 'is_not' => 'não é', 'filled' => 'está respondida'])
                                 ->default('is')
                                 ->live()
                                 ->visible(fn (Get $get) => filled($get('show_if_field'))),
@@ -172,11 +177,33 @@ class FormFieldsRelationManager extends RelationManager
                                 ->label('Valor(es)')
                                 ->multiple()
                                 ->options(fn (Get $get) => $this->valueOptions($get('show_if_field')))
-                                ->visible(fn (Get $get) => filled($get('show_if_field')) && $get('show_if_op') !== 'filled')
-                                ->required(fn (Get $get) => filled($get('show_if_field')) && $get('show_if_op') !== 'filled'),
+                                ->visible(fn (Get $get) => filled($get('show_if_field')) && $get('show_if_op') !== 'filled'
+                                    && ! $this->isNumberSource($get('show_if_field')))
+                                ->required(fn (Get $get) => filled($get('show_if_field')) && $get('show_if_op') !== 'filled'
+                                    && ! $this->isNumberSource($get('show_if_field'))),
+                            TextInput::make('show_if_number')
+                                ->label('Valor')
+                                ->numeric()
+                                ->visible(fn (Get $get) => $this->isNumberSource($get('show_if_field')) && $get('show_if_op') !== 'filled')
+                                ->required(fn (Get $get) => $this->isNumberSource($get('show_if_field')) && $get('show_if_op') !== 'filled'),
                         ]),
                 ]),
         ]);
+    }
+
+    /** Perguntas que podem servir de condição: por valor escolhido, ou por comparação numérica. */
+    private const CHOICE_SOURCES = [FieldType::SingleSelect, FieldType::MultiSelect, FieldType::Boolean];
+
+    private const NUMBER_SOURCES = [FieldType::Counter, FieldType::Integer, FieldType::Decimal, FieldType::Slider, FieldType::Rating];
+
+    private function isNumberSource(?string $fieldKey): bool
+    {
+        if (! $fieldKey) {
+            return false;
+        }
+        $type = $this->project()->formFields()->where('field_key', $fieldKey)->value('type'); // já vem convertido pelo cast
+
+        return in_array($type instanceof FieldType ? $type : FieldType::tryFrom((string) $type), self::NUMBER_SOURCES, true);
     }
 
     /** Valores possíveis da pergunta usada na condição. */
@@ -276,6 +303,14 @@ class FormFieldsRelationManager extends RelationManager
             return $data;
         }
 
+        if (($rule = $rules[0] ?? null) && $this->isNumberSource($rule['field'] ?? null)) {
+            $data['show_if_field'] = $rule['field'];
+            $data['show_if_op'] = in_array($rule['op'], ['gt', 'gte', 'eq', 'lt', 'lte', 'filled'], true) ? $rule['op'] : 'gt';
+            $data['show_if_number'] = $rule['value'] ?? null;
+
+            return $data;
+        }
+
         if ($rule = $rules[0] ?? null) {
             $data['show_if_field'] = $rule['field'];
             $data['show_if_op'] = match ($rule['op']) {
@@ -337,7 +372,7 @@ class FormFieldsRelationManager extends RelationManager
             unset($data['conditional_logic']); // mantém a existente
         }
 
-        unset($data['show_if_field'], $data['show_if_op'], $data['show_if_values'], $data['show_if_advanced']);
+        unset($data['show_if_field'], $data['show_if_op'], $data['show_if_values'], $data['show_if_number'], $data['show_if_advanced']);
 
         return $data;
     }
@@ -352,6 +387,13 @@ class FormFieldsRelationManager extends RelationManager
         $op = $data['show_if_op'] ?? 'is';
         if ($op === 'filled') {
             return ['all' => [['field' => $field, 'op' => 'filled']]];
+        }
+
+        if ($this->isNumberSource($field)) {
+            $n = $data['show_if_number'] ?? 0;
+            $n = is_numeric($n) ? $n + 0 : 0; // "0" → 0, "2.5" → 2.5: a app compara números
+
+            return ['all' => [['field' => $field, 'op' => in_array($op, ['gt', 'gte', 'eq', 'lt', 'lte'], true) ? $op : 'gt', 'value' => $n]]];
         }
 
         $type = $this->project()->formFields()->where('field_key', $field)->value('type'); // já vem convertido pelo cast
