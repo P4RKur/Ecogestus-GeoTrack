@@ -143,6 +143,81 @@ class FormFieldsRelationManager extends RelationManager
                         ->visible(fn (Get $get) => in_array($get('type'), ['text', 'long_text'], true)),
                 ]),
 
+            // Valor por omissão personalizado: só em perguntas obrigatórias (docs/FORMULARIOS.md §3.1).
+            // Vazio = regra automática do tipo. Muda-se como o resto: desbloquear → editar → publicar nova versão.
+            Section::make('Valor por omissão')
+                ->description('Valor já preenchido num registo novo; o técnico pode mudá-lo. Vazio = regra automática.')
+                ->collapsible()
+                ->visible(fn (Get $get) => (bool) $get('required') && in_array($get('type'), self::CUSTOM_DEFAULT_TYPES, true))
+                ->schema([
+                    Select::make('default_choice')
+                        ->label('Opção por omissão')
+                        ->options(fn (Get $get) => self::optionLabels($get('options')))
+                        ->placeholder('Automático: a primeira opção')
+                        ->visible(fn (Get $get) => $get('type') === FieldType::SingleSelect->value),
+                    Select::make('default_choices')
+                        ->label('Opções por omissão')
+                        ->multiple()
+                        ->options(fn (Get $get) => self::optionLabels($get('options')))
+                        ->placeholder('Automático: só a primeira opção')
+                        ->visible(fn (Get $get) => $get('type') === FieldType::MultiSelect->value),
+                    Select::make('default_bool')
+                        ->label('Resposta por omissão')
+                        ->options(['true' => 'Sim', 'false' => 'Não'])
+                        ->placeholder('Automático: Não')
+                        ->visible(fn (Get $get) => $get('type') === FieldType::Boolean->value),
+                    Select::make('default_rating')
+                        ->label('Classificação por omissão')
+                        ->options(fn (Get $get) => collect(range(1, (int) ($get('config.max') ?: 5)))->mapWithKeys(fn ($n) => [(string) $n => (string) $n])->all())
+                        ->placeholder('Automático: nenhuma (o técnico escolhe)')
+                        ->visible(fn (Get $get) => $get('type') === FieldType::Rating->value),
+                    TextInput::make('default_number')
+                        ->label('Número por omissão')
+                        ->placeholder(fn (Get $get) => in_array($get('type'), [FieldType::Integer->value, FieldType::Decimal->value], true)
+                            ? 'Automático: o mínimo, ou N/A' : 'Automático: o mínimo (0)')
+                        ->helperText(fn (Get $get) => in_array($get('type'), [FieldType::Integer->value, FieldType::Decimal->value], true)
+                            ? 'Um número entre o mínimo e o máximo, ou N/A.' : 'Um número entre o mínimo e o máximo.')
+                        ->rule(fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get) {
+                            if ($value === null || $value === '') {
+                                return;
+                            }
+                            $type = FieldType::tryFrom((string) $get('type'));
+                            if ($value === FieldType::NOT_APPLICABLE && $type?->acceptsNotApplicable()) {
+                                return;
+                            }
+                            $whole = in_array($type, [FieldType::Counter, FieldType::Integer], true);
+                            if ($whole ? filter_var($value, FILTER_VALIDATE_INT) === false : ! is_numeric($value)) {
+                                $fail($whole ? 'Escreva um número inteiro.' : 'Escreva um número.');
+
+                                return;
+                            }
+                            $min = $get('config.min');
+                            $max = $get('config.max');
+                            $min = is_numeric($min) ? $min + 0 : ($type === FieldType::Counter || $type === FieldType::Slider ? 0 : null);
+                            $max = is_numeric($max) ? $max + 0 : ($type === FieldType::Slider ? 100 : null);
+                            if (($min !== null && $value < $min) || ($max !== null && $value > $max)) {
+                                $fail('Fora do intervalo da pergunta'.($min !== null ? " (mínimo {$min}" : ' (').($max !== null ? ($min !== null ? ', ' : '')."máximo {$max})" : ')').'.');
+                            }
+                        })
+                        ->visible(fn (Get $get) => in_array($get('type'), [FieldType::Counter->value, FieldType::Integer->value, FieldType::Decimal->value, FieldType::Slider->value], true)),
+                    TextInput::make('default_text')
+                        ->label('Texto por omissão')
+                        ->placeholder('Automático: N/A')
+                        ->rule(fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get) {
+                            $v = trim((string) $value);
+                            if ($v === '' || $v === FieldType::NOT_APPLICABLE) {
+                                return;
+                            }
+                            $ok = match ($get('type')) {
+                                FieldType::Email->value => (bool) filter_var($v, FILTER_VALIDATE_EMAIL),
+                                FieldType::Phone->value => (bool) preg_match('/^\+?[0-9 ()\-]{6,20}$/', $v),
+                                default => true,
+                            };
+                            $ok || $fail($get('type') === FieldType::Email->value ? 'Email inválido.' : 'Telefone inválido.');
+                        })
+                        ->visible(fn (Get $get) => in_array($get('type'), [FieldType::Text->value, FieldType::LongText->value, FieldType::Phone->value, FieldType::Email->value], true)),
+                ]),
+
             Section::make('Mostrar só se…')
                 ->description('Deixe vazio para mostrar sempre.')
                 ->collapsible()
@@ -189,6 +264,18 @@ class FormFieldsRelationManager extends RelationManager
                         ]),
                 ]),
         ]);
+    }
+
+    /** Tipos com valor por omissão personalizável (data e hora ficam sempre com o momento atual). */
+    private const CUSTOM_DEFAULT_TYPES = ['single_select', 'multi_select', 'boolean', 'rating', 'counter', 'integer', 'decimal', 'slider', 'text', 'long_text', 'phone', 'email'];
+
+    /** Opções visíveis do repetidor, por texto (o valor interno de uma opção nova só existe ao gravar). */
+    private static function optionLabels(mixed $options): array
+    {
+        return collect(is_array($options) ? $options : [])
+            ->reject(fn ($o) => ! empty($o['hidden']) || blank($o['label'] ?? null))
+            ->mapWithKeys(fn ($o) => [(string) $o['label'] => (string) $o['label']])
+            ->all();
     }
 
     /** Perguntas que podem servir de condição: por valor escolhido, ou por comparação numérica. */
@@ -294,6 +381,20 @@ class FormFieldsRelationManager extends RelationManager
     /** Modelo → formulário (condição simples em campos editáveis). */
     private function toForm(array $data): array
     {
+        $default = $data['config']['default'] ?? null;
+        unset($data['config']['default']);
+        if ($default !== null) {
+            $labelOf = fn ($value) => collect($data['options'] ?? [])->firstWhere('value', (string) $value)['label'] ?? null;
+            match ($data['type'] instanceof FieldType ? $data['type']->value : $data['type']) {
+                'single_select' => $data['default_choice'] = $labelOf($default),
+                'multi_select' => $data['default_choices'] = array_values(array_filter(array_map($labelOf, (array) $default))),
+                'boolean' => $data['default_bool'] = $default ? 'true' : 'false',
+                'rating' => $data['default_rating'] = (string) $default,
+                'counter', 'integer', 'decimal', 'slider' => $data['default_number'] = (string) $default,
+                default => $data['default_text'] = (string) $default,
+            };
+        }
+
         $logic = $data['conditional_logic'] ?? null;
         $rules = $logic['all'] ?? $logic['any'] ?? [];
 
@@ -361,10 +462,16 @@ class FormFieldsRelationManager extends RelationManager
             $data['options'] = null;
         }
 
-        $data['config'] = collect($data['config'] ?? [])
+        $config = collect($data['config'] ?? [])
+            ->except('default')
             ->reject(fn ($v) => $v === null || $v === '')
             ->map(fn ($v, $k) => in_array($k, ['unit', 'low_label', 'high_label'], true) ? $v : $v + 0)
-            ->all() ?: null;
+            ->all();
+        $default = $data['required'] ? $this->customDefault($type, $data) : null;
+        if ($default !== null) {
+            $config['default'] = $default;
+        }
+        $data['config'] = $config ?: null;
 
         if (empty($data['show_if_advanced'])) {
             $data['conditional_logic'] = $this->buildLogic($data);
@@ -372,9 +479,31 @@ class FormFieldsRelationManager extends RelationManager
             unset($data['conditional_logic']); // mantém a existente
         }
 
-        unset($data['show_if_field'], $data['show_if_op'], $data['show_if_values'], $data['show_if_number'], $data['show_if_advanced']);
+        unset($data['show_if_field'], $data['show_if_op'], $data['show_if_values'], $data['show_if_number'], $data['show_if_advanced'],
+            $data['default_choice'], $data['default_choices'], $data['default_bool'], $data['default_rating'], $data['default_number'], $data['default_text']);
 
         return $data;
+    }
+
+    /** O valor por omissão escolhido no editor, no formato da resposta (ou null = regra automática). */
+    private function customDefault(?string $type, array $data): mixed
+    {
+        $valueOf = fn (?string $label) => collect($data['options'] ?? [])->firstWhere('label', $label)['value'] ?? null;
+        $number = $data['default_number'] ?? null;
+
+        return match ($type) {
+            'single_select' => $valueOf($data['default_choice'] ?? null),
+            'multi_select' => array_values(array_filter(array_map($valueOf, (array) ($data['default_choices'] ?? [])))) ?: null,
+            'boolean' => filled($data['default_bool'] ?? null) ? $data['default_bool'] === 'true' : null,
+            'rating' => filled($data['default_rating'] ?? null) ? (int) $data['default_rating'] : null,
+            'counter', 'integer', 'decimal', 'slider' => match (true) {
+                $number === FieldType::NOT_APPLICABLE => FieldType::NOT_APPLICABLE,
+                is_numeric($number) => $number + 0,
+                default => null,
+            },
+            'text', 'long_text', 'phone', 'email' => filled(trim((string) ($data['default_text'] ?? ''))) ? trim($data['default_text']) : null,
+            default => null,
+        };
     }
 
     private function buildLogic(array $data): ?array

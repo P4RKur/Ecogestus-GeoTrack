@@ -107,6 +107,14 @@ class FormDefaults {
     for (final f in schema.fields) {
       if (!f.required || f.type.storedOutsideFormData) continue;
       final offered = f.options.where((o) => !o.hidden);
+
+      // Valor escolhido pelo administrador (config.default), se ainda for válido para a pergunta.
+      final custom = _custom(f, offered);
+      if (custom != null) {
+        out[f.key] = custom;
+        continue;
+      }
+
       final value = switch (f.type) {
         FieldType.counter => (f.min ?? 0).toInt(),
         FieldType.slider => f.min ?? 0,
@@ -123,6 +131,28 @@ class FormDefaults {
       if (value != null) out[f.key] = value;
     }
     return out;
+  }
+
+  /// config.default da pergunta, no formato da resposta; null se não houver ou já não for válido
+  /// (ex.: uma opção entretanto ocultada) — nesse caso aplica-se a regra automática.
+  static Object? _custom(FormFieldDef f, Iterable<FieldOption> offered) {
+    final d = f.config['default'];
+    if (d == null) return null;
+    bool inRange(num n, num? min, num? max) => (min == null || n >= min) && (max == null || n <= max);
+    final ok = offered.map((o) => o.value).toSet();
+
+    return switch (f.type) {
+      FieldType.singleSelect => ok.contains('$d') ? '$d' : null,
+      FieldType.multiSelect => d is List && d.isNotEmpty && d.every((x) => ok.contains('$x')) ? [for (final x in d) '$x'] : null,
+      FieldType.boolean => d is bool ? d : null,
+      FieldType.rating => d is num && d % 1 == 0 && inRange(d, 1, f.ratingMax) ? d.toInt() : null,
+      FieldType.counter => d is num && d % 1 == 0 && inRange(d, f.min ?? 0, f.max) ? d.toInt() : null,
+      FieldType.slider => d is num && inRange(d, f.min ?? 0, f.max ?? 100) ? d : null,
+      FieldType.integer => d == kNotApplicable ? d : (d is num && d % 1 == 0 && inRange(d, f.min, f.max) ? d.toInt() : null),
+      FieldType.decimal => d == kNotApplicable ? d : (d is num && inRange(d, f.min, f.max) ? d : null),
+      FieldType.text || FieldType.longText || FieldType.phone || FieldType.email => d is String && d.trim().isNotEmpty ? d.trim() : null,
+      _ => null,
+    };
   }
 }
 

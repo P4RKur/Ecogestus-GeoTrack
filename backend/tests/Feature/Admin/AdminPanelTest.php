@@ -118,6 +118,61 @@ class AdminPanelTest extends TestCase
         $this->assertArrayHasKey('volume_dos_contentores_de_vidro', $com['errors']);
     }
 
+    public function test_editor_custom_default_only_for_required_questions(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');
+        $rm = fn () => Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p, 'pageClass' => ViewProject::class]);
+        $opts = [['label' => '120 L', 'value' => ''], ['label' => '800 L', 'value' => '']];
+
+        // obrigatória: a opção escolhida (por texto) é gravada pelo seu valor interno
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Volume', 'type' => FieldType::SingleSelect->value, 'section_label' => 'Ponto',
+            'required' => true, 'options' => $opts, 'default_choice' => '800 L',
+        ])->assertHasNoFormErrors();
+        $volume = $p->formFields()->where('field_key', 'volume')->firstOrFail();
+        $this->assertSame('800_l', $volume->config['default']);
+
+        // ao reabrir, o editor mostra a opção pelo texto
+        $rm()->mountTableAction('edit', $volume)->assertTableActionDataSet(['default_choice' => '800 L']);
+
+        // opcional: o valor por omissão é ignorado
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Notas', 'type' => FieldType::Text->value, 'section_label' => 'Ponto',
+            'required' => false, 'default_text' => 'Sem notas',
+        ])->assertHasNoFormErrors();
+        $this->assertNull($p->formFields()->where('field_key', 'notas')->first()->config['default'] ?? null);
+
+        // contador: número dentro do intervalo; fora do intervalo é recusado
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Contentores', 'type' => FieldType::Counter->value, 'section_label' => 'Ponto',
+            'required' => true, 'config' => ['min' => 0, 'max' => 10], 'default_number' => '12',
+        ])->assertHasFormErrors(['default_number']);
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Contentores', 'type' => FieldType::Counter->value, 'section_label' => 'Ponto',
+            'required' => true, 'config' => ['min' => 0, 'max' => 10], 'default_number' => '1',
+        ])->assertHasNoFormErrors();
+        $counter = $p->formFields()->where('field_key', 'contentores')->firstOrFail();
+        $this->assertSame(1, $counter->config['default']);
+        $this->assertSame(10, $counter->config['max']);
+
+        // Sim/Não e N/A num inteiro
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Acessível', 'type' => FieldType::Boolean->value, 'section_label' => 'Ponto',
+            'required' => true, 'default_bool' => 'true',
+        ])->assertHasNoFormErrors();
+        $this->assertTrue($p->formFields()->where('field_key', 'acessivel')->first()->config['default']);
+
+        // limpar o valor volta à regra automática
+        $rm()->callAction(TestAction::make('edit')->table($volume), ['default_choice' => null])->assertHasNoFormErrors();
+        $this->assertNull($volume->fresh()->config['default'] ?? null);
+
+        // o valor segue no formulário publicado (é o que a app recebe)
+        $rm()->callAction(TestAction::make('edit')->table($volume), ['default_choice' => '120 L'])->assertHasNoFormErrors();
+        app(ProjectManager::class)->activate($p->fresh(), $this->admin);
+        $field = collect($p->fresh()->currentFormVersion->schema['sections'])->flatMap(fn ($s) => $s['fields'])->firstWhere('key', 'volume');
+        $this->assertSame('120_l', $field['config']['default']);
+    }
+
     public function test_editor_creates_question_with_options_config_and_condition(): void
     {
         $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');

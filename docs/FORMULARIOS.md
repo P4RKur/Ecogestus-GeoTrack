@@ -82,6 +82,12 @@ Perguntas opcionais começam vazias. Ao editar um registo existente nada é pree
 | Classificação | nenhum (o técnico escolhe) |
 | Nota, fotografia, GPS | não se aplica |
 
+**Valor por omissão escolhido pelo administrador.** Nas perguntas **obrigatórias** (exceto data e hora), o editor tem
+a secção *Valor por omissão*: vazio = a regra da tabela acima; preenchido = esse valor (uma opção, Sim/Não, um número
+dentro do mínimo/máximo, um texto ou N/A). Fica em `config.default` e segue no formulário publicado. Num formulário
+já publicado muda-se como o resto: o responsável **desbloqueia**, altera e **publica nova versão** (os registos já
+feitos não mudam). Se o valor deixar de ser válido (ex.: a opção foi ocultada), a app volta à regra automática.
+
 **N/A** ("não se aplica") é uma resposta válida, escrita exatamente assim, só para números, textos, telefone e
 email (`FieldType::NOT_APPLICABLE` no servidor, `kNotApplicable` na app). Nos campos numéricos da app há um botão
 **N/A** para voltar a ele; nas exportações aparece como texto.
