@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ProjectRole;
 use App\Enums\UserRole;
+use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -16,7 +17,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements FilamentUser
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasUuids, Notifiable;
 
     protected $attributes = [
@@ -32,6 +33,7 @@ class User extends Authenticatable implements FilamentUser
         'initials',
         'phone',
         'is_active',
+        'must_change_password',
     ];
 
     protected $hidden = [
@@ -47,6 +49,7 @@ class User extends Authenticatable implements FilamentUser
             'password' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
         ];
     }
 

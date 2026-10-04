@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\EditPassword;
+use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RestrictPanelHost;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -27,6 +29,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->profile(EditPassword::class, isSimple: false)
             ->passwordReset() // email com link; em produção usa a conta SMTP do domínio (docs/GUIA-PRODUCAO.md)
             ->brandName('EcoGestus GeoTrack')
             ->brandLogo(fn () => view('filament.brand'))
@@ -61,6 +64,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                RequirePasswordChange::class,
             ]);
     }
 }

@@ -10,6 +10,7 @@ class SessionUser {
     required this.email,
     required this.role,
     required this.initials,
+    this.mustChangePassword = false,
   });
 
   final String uuid;
@@ -17,6 +18,9 @@ class SessionUser {
   final String email;
   final String role;
   final String initials;
+
+  /// Palavra-passe definida por um administrador: tem de a trocar antes de usar a app.
+  final bool mustChangePassword;
 
   bool get isAdmin => role == 'admin';
 
@@ -26,10 +30,20 @@ class SessionUser {
         email: j['email'] as String,
         role: j['role'] as String,
         initials: (j['initials'] as String?) ?? '',
+        mustChangePassword: j['must_change_password'] == true,
+      );
+
+  SessionUser copyWith({bool? mustChangePassword}) => SessionUser(
+        uuid: uuid,
+        name: name,
+        email: email,
+        role: role,
+        initials: initials,
+        mustChangePassword: mustChangePassword ?? this.mustChangePassword,
       );
 
   Map<String, dynamic> toJson() =>
-      {'uuid': uuid, 'name': name, 'email': email, 'role': role, 'initials': initials};
+      {'uuid': uuid, 'name': name, 'email': email, 'role': role, 'initials': initials, 'must_change_password': mustChangePassword};
 }
 
 class Session {

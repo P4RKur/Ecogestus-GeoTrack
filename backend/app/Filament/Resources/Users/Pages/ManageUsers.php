@@ -12,6 +12,10 @@ class ManageUsers extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Novo utilizador')];
+        return [
+            CreateAction::make()->label('Novo utilizador')
+                // palavra-passe escolhida pelo administrador: a pessoa define a sua no primeiro login
+                ->mutateDataUsing(fn (array $data) => $data + ['must_change_password' => true]),
+        ];
     }
 }

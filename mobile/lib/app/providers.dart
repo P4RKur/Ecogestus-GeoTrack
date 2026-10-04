@@ -94,6 +94,16 @@ class AuthController extends AsyncNotifier<Session?> {
     state = AsyncData(session);
   }
 
+  /// Troca a palavra-passe (obrigatória depois de um administrador a definir).
+  Future<void> changePassword({required String current, required String password}) async {
+    final session = state.value;
+    if (session == null) return;
+    await ref.read(apiClientProvider).changePassword(current: current, password: password);
+    final updated = Session(token: session.token, user: session.user.copyWith(mustChangePassword: false));
+    await ref.read(sessionStoreProvider).save(updated);
+    state = AsyncData(updated);
+  }
+
   /// Termina a sessão. Recusa se houver trabalho por sincronizar (devolve false).
   Future<bool> logout() async {
     final db = ref.read(databaseProvider);

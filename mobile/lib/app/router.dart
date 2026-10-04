@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/auth/change_password_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/capture/capture_screen.dart';
 import '../features/map/project_map_screen.dart';
@@ -30,11 +31,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       final loggedIn = auth.value != null;
       final atLogin = state.matchedLocation == '/login';
       if (!loggedIn) return atLogin ? null : '/login';
-      if (atLogin) return '/projects';
+      // Palavra-passe definida por um administrador: só este ecrã até a trocar (a sincronização continua).
+      final mustChange = auth.value!.user.mustChangePassword;
+      final atChange = state.matchedLocation == '/palavra-passe';
+      if (mustChange) return atChange ? null : '/palavra-passe';
+      if (atLogin || atChange) return '/projects';
       return null;
     },
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/palavra-passe', builder: (_, _) => const ChangePasswordScreen()),
       GoRoute(path: '/projects', builder: (_, _) => const MyProjectsScreen()),
       GoRoute(path: '/sync', builder: (_, _) => const SyncScreen()),
       GoRoute(path: '/capture/:uuid', builder: (_, s) => CaptureScreen(projectUuid: s.pathParameters['uuid']!)),

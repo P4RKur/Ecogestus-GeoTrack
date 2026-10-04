@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Users;
 use App\Enums\UserRole;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
@@ -18,6 +19,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /** Equipa da EcoGestus (ponto 30: "Equipa"). */
@@ -61,7 +63,7 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (\Illuminate\Database\Eloquent\Builder $query) => $query->withCount('projects'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount('projects'))
             ->columns([
                 TextColumn::make('name')->label('Nome')->searchable()->sortable(),
                 TextColumn::make('email')->label('Email')->searchable(),
@@ -77,7 +79,24 @@ class UserResource extends Resource
                     ->options(collect(UserRole::cases())->mapWithKeys(fn (UserRole $r) => [$r->value => $r->label()])),
                 TernaryFilter::make('is_active')->label('Ativo'),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([
+                EditAction::make()
+                    // nova palavra-passe dada por um administrador a OUTRA pessoa: termina as sessões
+                    // dessa pessoa nas apps e obriga-a a definir a sua no login seguinte
+                    ->mutateDataUsing(function (array $data, User $record) {
+                        if (filled($data['password'] ?? null) && $record->isNot(auth()->user())) {
+                            $data['must_change_password'] = true;
+                        }
+
+                        return $data;
+                    })
+                    ->after(function (array $data, User $record) {
+                        if (filled($data['password'] ?? null) && $record->isNot(auth()->user())) {
+                            $record->tokens()->delete();
+                            AuditLogger::log('user.password_reset', $record, changes: ['by_admin' => true]);
+                        }
+                    }),
+            ]);
     }
 
     public static function getPages(): array

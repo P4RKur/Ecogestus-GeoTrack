@@ -46,6 +46,28 @@ class AuthController extends Controller
         return new UserResource($request->user());
     }
 
+    /** Trocar a palavra-passe (obrigatório quando foi definida por um administrador). */
+    public function changePassword(Request $request): UserResource
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        if (! Hash::check($data['current_password'], $user->password)) {
+            throw ValidationException::withMessages(['current_password' => 'A palavra-passe atual não está certa.']);
+        }
+        if (Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages(['password' => 'Tem de ser diferente da palavra-passe atual.']);
+        }
+
+        $user->update(['password' => $data['password'], 'must_change_password' => false]);
+        AuditLogger::log('user.password_changed', $user, user: $user, changes: ['via' => 'app']);
+
+        return new UserResource($user);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();

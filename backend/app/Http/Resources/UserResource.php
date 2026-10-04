@@ -17,6 +17,7 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'role' => $this->role->value,
             'initials' => $this->resolvedInitials(),
+            'must_change_password' => (bool) $this->must_change_password,
         ];
     }
 }

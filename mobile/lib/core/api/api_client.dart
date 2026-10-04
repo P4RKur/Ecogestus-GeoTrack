@@ -58,6 +58,16 @@ class ApiClient {
 
   Future<void> logout() => _post('/auth/logout', const {});
 
+  /// Devolve o utilizador atualizado (must_change_password = false).
+  Future<Map<String, dynamic>> changePassword({required String current, required String password}) async {
+    final res = await _post('/auth/password', {
+      'current_password': current,
+      'password': password,
+      'password_confirmation': password,
+    });
+    return ((res['data'] as Map?) ?? res).cast<String, dynamic>();
+  }
+
   Future<Map<String, dynamic>> pull({required Map<String, int> cursors, required List<String> knownForms}) =>
       _post('/sync/pull', {'cursors': cursors, 'known_forms': knownForms});
 
