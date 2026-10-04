@@ -29,6 +29,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -350,6 +351,37 @@ class FormFieldsRelationManager extends RelationManager
                         $record->update($data);
 
                         return $record;
+                    }),
+                // Copiar uma pergunta (opções, configuração, valor por omissão, condição): fica logo a seguir à original.
+                Action::make('duplicate')
+                    ->label('Duplicar')
+                    ->icon('heroicon-o-document-duplicate')
+                    ->color('gray')
+                    ->visible($editable)
+                    ->modalHeading(fn (ProjectFormField $f) => 'Duplicar "'.$f->label.'"')
+                    ->modalDescription('A cópia fica logo a seguir, com as mesmas opções, configuração e condição. Depois pode editá-la.')
+                    ->modalSubmitActionLabel('Duplicar')
+                    ->fillForm(fn (ProjectFormField $f) => ['label' => $f->label.' (cópia)'])
+                    ->schema([TextInput::make('label')->label('Texto da nova pergunta')->required()->maxLength(255)])
+                    ->action(function (ProjectFormField $f, array $data) {
+                        $project = $this->project();
+                        $this->guard(fn () => $this->manager()->canEditForm($project, auth()->user())
+                            ?: throw new ProjectRuleException('O formulário está bloqueado.'));
+
+                        DB::transaction(function () use ($f, $data, $project) {
+                            // abre espaço logo a seguir à original
+                            $project->formFields()->where('order', '>', $f->order)->increment('order');
+
+                            $copy = $f->replicate(['field_key', 'order']);
+                            $copy->fill([
+                                'label' => trim($data['label']),
+                                'field_key' => $this->manager()->makeFieldKey($project, $data['label']),
+                                'order' => $f->order + 1,
+                                'active' => true,
+                            ])->save();
+                        });
+
+                        Notification::make()->success()->title('Pergunta duplicada.')->body('Edite a cópia para ajustar o que for preciso.')->send();
                     }),
                 Action::make('toggleActive')
                     ->label(fn (ProjectFormField $f) => $f->active ? 'Desativar' : 'Reativar')

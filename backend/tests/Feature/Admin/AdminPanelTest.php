@@ -173,6 +173,53 @@ class AdminPanelTest extends TestCase
         $this->assertSame('120_l', $field['config']['default']);
     }
 
+    public function test_editor_duplicates_a_question_right_after_the_original(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');
+        $rm = fn () => Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p, 'pageClass' => ViewProject::class]);
+
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'N.º de contentores de vidro', 'type' => FieldType::Counter->value, 'section_label' => 'Ponto', 'required' => true,
+        ])->assertHasNoFormErrors();
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Volume dos contentores de vidro', 'type' => FieldType::SingleSelect->value, 'section_label' => 'Ponto',
+            'required' => true, 'options' => [['label' => '120 L', 'value' => ''], ['label' => '800 L', 'value' => '']],
+            'default_choice' => '800 L',
+            'show_if_field' => 'n_o_de_contentores_de_vidro', 'show_if_op' => 'gt', 'show_if_number' => '0',
+        ])->assertHasNoFormErrors();
+        $rm()->callAction(TestAction::make('create')->table(), [
+            'label' => 'Observações', 'type' => FieldType::Text->value, 'section_label' => 'Ponto',
+        ])->assertHasNoFormErrors();
+
+        $volume = $p->formFields()->where('field_key', 'volume_dos_contentores_de_vidro')->firstOrFail();
+        $rm()->callAction(TestAction::make('duplicate')->table($volume), ['label' => 'Volume dos contentores de papel'])
+            ->assertHasNoFormErrors()
+            ->assertNotified('Pergunta duplicada.');
+
+        $copy = $p->formFields()->where('field_key', 'volume_dos_contentores_de_papel')->firstOrFail();
+        $this->assertSame(FieldType::SingleSelect, $copy->type);
+        $this->assertTrue($copy->required);
+        $this->assertEquals($volume->options, $copy->options);
+        $this->assertEquals($volume->config, $copy->config);              // inclui o valor por omissão
+        $this->assertEquals($volume->conditional_logic, $copy->conditional_logic);
+        $this->assertSame($volume->section_key, $copy->section_key);
+
+        // logo a seguir à original; as seguintes descem uma posição
+        $this->assertSame(
+            ['n_o_de_contentores_de_vidro', 'volume_dos_contentores_de_vidro', 'volume_dos_contentores_de_papel', 'observacoes'],
+            $p->formFields()->getQuery()->reorder()->orderBy('order')->pluck('field_key')->all(),
+        );
+
+        // nome repetido: chave interna diferente
+        $rm()->callAction(TestAction::make('duplicate')->table($volume), ['label' => 'Volume dos contentores de vidro'])->assertHasNoFormErrors();
+        $this->assertTrue($p->formFields()->where('field_key', 'volume_dos_contentores_de_vidro_2')->exists());
+
+        // formulário bloqueado (projeto ativo): a ação não aparece
+        app(ProjectManager::class)->activate($p->fresh(), $this->admin);
+        Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p->fresh(), 'pageClass' => ViewProject::class])
+            ->assertActionHidden(TestAction::make('duplicate')->table($volume->fresh()));
+    }
+
     public function test_editor_creates_question_with_options_config_and_condition(): void
     {
         $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');
