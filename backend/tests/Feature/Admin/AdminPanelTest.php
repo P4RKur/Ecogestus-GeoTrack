@@ -261,6 +261,38 @@ class AdminPanelTest extends TestCase
             ->assertActionHidden(TestAction::make('move')->table($field('a3')));
     }
 
+    public function test_editor_moves_a_whole_section(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');
+        $rm = fn () => Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p, 'pageClass' => ViewProject::class]);
+        foreach ([['Z1', 'Zona'], ['Z2', 'Zona'], ['C1', 'Contentores'], ['O1', 'Observações']] as [$label, $section]) {
+            $rm()->callAction(TestAction::make('create')->table(), [
+                'label' => $label, 'type' => FieldType::Text->value, 'section_label' => $section,
+            ])->assertHasNoFormErrors();
+        }
+        $order = fn () => $p->formFields()->getQuery()->reorder()->orderBy('order')->pluck('field_key')->all();
+
+        // "Zona" (2 perguntas) para depois de "Contentores": vai inteira e pela mesma ordem
+        $rm()->callAction(TestAction::make('moveSection')->table(), ['section' => 'zona', 'after' => 'contentores'])
+            ->assertHasNoFormErrors()->assertNotified('Secção movida.');
+        $this->assertSame(['c1', 'z1', 'z2', 'o1'], $order());
+
+        // "Observações" para o início
+        $rm()->callAction(TestAction::make('moveSection')->table(), ['section' => 'observacoes', 'after' => '__inicio__'])->assertHasNoFormErrors();
+        $this->assertSame(['o1', 'c1', 'z1', 'z2'], $order());
+
+        // a lista do painel mostra as secções pela ordem do formulário (não alfabética)
+        $rm()->assertSeeInOrder(['Observações', 'Contentores', 'Zona']);
+
+        // e o formulário publicado também
+        app(ProjectManager::class)->activate($p->fresh(), $this->admin);
+        $this->assertSame(['Observações', 'Contentores', 'Zona'], collect($p->fresh()->currentFormVersion->schema['sections'])->pluck('label')->all());
+
+        // bloqueado: o botão não aparece
+        Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p->fresh(), 'pageClass' => ViewProject::class])
+            ->assertActionHidden(TestAction::make('moveSection')->table());
+    }
+
     public function test_editor_creates_question_with_options_config_and_condition(): void
     {
         $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');

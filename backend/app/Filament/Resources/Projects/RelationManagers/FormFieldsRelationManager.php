@@ -29,6 +29,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -269,6 +270,42 @@ class FormFieldsRelationManager extends RelationManager
 
     private const MOVE_TO_START = '__inicio__';
 
+    /** Secções pela ordem do formulário: section_key → nome. */
+    private function sections(): array
+    {
+        return $this->project()->formFields()->reorder()->orderBy('order')->get(['section_key', 'section_label'])
+            ->unique('section_key')
+            ->pluck('section_label', 'section_key')
+            ->all();
+    }
+
+    /** Move o bloco de perguntas de uma secção para o início ou para depois de outra secção. */
+    private function moveSection(string $sectionKey, string $afterKey): void
+    {
+        DB::transaction(function () use ($sectionKey, $afterKey) {
+            $groups = $this->project()->formFields()->reorder()->orderBy('order')->get()
+                ->groupBy('section_key'); // mantém a ordem de aparecimento das secções
+
+            $moving = $groups->pull($sectionKey);
+            if (! $moving) {
+                return;
+            }
+
+            $keys = $groups->keys()->values();
+            $index = $afterKey === self::MOVE_TO_START ? 0 : (($i = $keys->search($afterKey)) === false ? $keys->count() : $i + 1);
+            $keys->splice($index, 0, [$sectionKey]);
+            $groups->put($sectionKey, $moving);
+
+            $n = 0;
+            foreach ($keys as $key) {
+                foreach ($groups[$key] as $f) {
+                    $f->order = ++$n * 10;
+                    $f->isDirty() && $f->save();
+                }
+            }
+        });
+    }
+
     /** Reordena o formulário com a pergunta na nova secção/posição (ordens 10, 20, 30…). */
     private function moveField(ProjectFormField $field, string $sectionLabel, string $after): void
     {
@@ -352,7 +389,9 @@ class FormFieldsRelationManager extends RelationManager
             ->description($this->manager()->formLockReason($this->project(), auth()->user()))
             ->defaultSort('order')
             ->reorderable('order', $editable)
-            ->groups([Group::make('section_label')->label('Secção')->collapsible()])
+            ->groups([Group::make('section_label')->label('Secção')->collapsible()
+                // secções pela ordem do formulário (não alfabética)
+                ->orderQueryUsing(fn (Builder $query) => $query->orderBy('order'))])
             ->defaultGroup('section_label')
             ->paginated(false)
             ->columns([
@@ -372,6 +411,37 @@ class FormFieldsRelationManager extends RelationManager
                     ->createAnotherAction(fn (Action $action) => $action->label('Criar e adicionar nova'))
                     ->visible($editable)
                     ->mutateDataUsing(fn (array $data) => $this->toModel($data, null)),
+                // Mudar uma secção inteira de sítio (as perguntas vão com ela, pela mesma ordem).
+                Action::make('moveSection')
+                    ->label('Mover secção')
+                    ->icon('heroicon-o-arrows-up-down')
+                    ->color('gray')
+                    ->visible(fn () => $editable && count($this->sections()) > 1)
+                    ->modalHeading('Mover secção')
+                    ->modalSubmitActionLabel('Mover')
+                    ->schema([
+                        Select::make('section')
+                            ->label('Secção')
+                            ->required()
+                            ->options(fn () => $this->sections())
+                            ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('after', self::MOVE_TO_START)),
+                        Select::make('after')
+                            ->label('Posição')
+                            ->required()
+                            ->default(self::MOVE_TO_START)
+                            ->options(fn (Get $get) => [self::MOVE_TO_START => 'No início do formulário'] + collect($this->sections())
+                                ->except($get('section'))
+                                ->map(fn ($label) => 'Depois de: '.$label)
+                                ->all()),
+                    ])
+                    ->action(function (array $data) {
+                        $project = $this->project();
+                        $this->guard(fn () => $this->manager()->canEditForm($project, auth()->user())
+                            ?: throw new ProjectRuleException('O formulário está bloqueado.'));
+                        $this->moveSection($data['section'], $data['after']);
+                        Notification::make()->success()->title('Secção movida.')->send();
+                    }),
             ])
             ->recordActions([
                 EditAction::make()
