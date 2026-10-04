@@ -45,7 +45,6 @@ x-app: &app
     MAIL_FROM_NAME: "EcoGestus GeoTrack"
     BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
     BACKUP_S3_KEY: ${BACKUP_S3_KEY:-}
-    BACKUP_S3_SECRET_TEMP: ${BACKUP_S3_SECRET:-}
     BACKUP_S3_REGION: ${BACKUP_S3_REGION:-eu-central-003}
     BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
     MAP_TILES_URL: ${MAP_TILES_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
