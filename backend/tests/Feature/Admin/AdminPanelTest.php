@@ -220,6 +220,47 @@ class AdminPanelTest extends TestCase
             ->assertActionHidden(TestAction::make('duplicate')->table($volume->fresh()));
     }
 
+    public function test_editor_moves_a_question_within_and_across_sections(): void
+    {
+        $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');
+        $rm = fn () => Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p, 'pageClass' => ViewProject::class]);
+        foreach ([['A1', 'Secção A'], ['A2', 'Secção A'], ['A3', 'Secção A'], ['B1', 'Secção B'], ['B2', 'Secção B']] as [$label, $section]) {
+            $rm()->callAction(TestAction::make('create')->table(), [
+                'label' => $label, 'type' => FieldType::Text->value, 'section_label' => $section,
+            ])->assertHasNoFormErrors();
+        }
+        $order = fn () => $p->formFields()->getQuery()->reorder()->orderBy('order')->get()
+            ->map(fn ($f) => $f->field_key.'@'.$f->section_key)->all();
+        $field = fn (string $key) => $p->formFields()->where('field_key', $key)->firstOrFail();
+
+        // o formulário abre com a posição atual
+        $rm()->mountTableAction('move', $field('a3'))->assertTableActionDataSet(['section_label' => 'Secção A', 'after' => 'a2']);
+
+        // dentro da secção: A3 para o início
+        $rm()->callAction(TestAction::make('move')->table($field('a3')), ['section_label' => 'Secção A', 'after' => '__inicio__'])
+            ->assertHasNoFormErrors()->assertNotified('Pergunta movida.');
+        $this->assertSame(['a3@seccao_a', 'a1@seccao_a', 'a2@seccao_a', 'b1@seccao_b', 'b2@seccao_b'], $order());
+
+        // para outra secção, depois de B1
+        $rm()->callAction(TestAction::make('move')->table($field('a1')), ['section_label' => 'Secção B', 'after' => 'b1'])->assertHasNoFormErrors();
+        $this->assertSame(['a3@seccao_a', 'a2@seccao_a', 'b1@seccao_b', 'a1@seccao_b', 'b2@seccao_b'], $order());
+        $this->assertSame('Secção B', $field('a1')->section_label);
+
+        // para uma secção nova: fica no fim do formulário
+        $rm()->callAction(TestAction::make('move')->table($field('a2')), ['section_label' => 'Observações', 'after' => '__inicio__'])->assertHasNoFormErrors();
+        $this->assertSame(['a3@seccao_a', 'b1@seccao_b', 'a1@seccao_b', 'b2@seccao_b', 'a2@observacoes'], $order());
+
+        // as secções publicadas seguem a nova ordem
+        app(ProjectManager::class)->activate($p->fresh(), $this->admin);
+        $sections = collect($p->fresh()->currentFormVersion->schema['sections']);
+        $this->assertSame(['Secção A', 'Secção B', 'Observações'], $sections->pluck('label')->all());
+        $this->assertSame(['b1', 'a1', 'b2'], array_column($sections[1]['fields'], 'key'));
+
+        // formulário bloqueado: a ação não aparece
+        Livewire::test(FormFieldsRelationManager::class, ['ownerRecord' => $p->fresh(), 'pageClass' => ViewProject::class])
+            ->assertActionHidden(TestAction::make('move')->table($field('a3')));
+    }
+
     public function test_editor_creates_question_with_options_config_and_condition(): void
     {
         $p = app(ProjectManager::class)->create(['name' => 'Aveiro', 'code_prefix' => 'AV'], $this->admin, 'blank');

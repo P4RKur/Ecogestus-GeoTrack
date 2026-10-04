@@ -267,6 +267,38 @@ class FormFieldsRelationManager extends RelationManager
         ]);
     }
 
+    private const MOVE_TO_START = '__inicio__';
+
+    /** Reordena o formulário com a pergunta na nova secção/posição (ordens 10, 20, 30…). */
+    private function moveField(ProjectFormField $field, string $sectionLabel, string $after): void
+    {
+        $project = $this->project();
+
+        DB::transaction(function () use ($project, $field, $sectionLabel, $after) {
+            $sectionKey = $project->formFields()->where('section_label', $sectionLabel)->whereKeyNot($field->id)->value('section_key')
+                ?? (Str::of(Str::ascii($sectionLabel))->lower()->replaceMatches('/[^a-z0-9]+/', '_')->trim('_')->value() ?: 'geral');
+
+            $others = $project->formFields()->whereKeyNot($field->id)->reorder()->orderBy('order')->get()->values();
+
+            $index = match (true) {
+                $after !== self::MOVE_TO_START && ($i = $others->search(fn ($o) => $o->field_key === $after)) !== false => $i + 1,
+                // início da secção; secção nova (ou vazia) → fim do formulário
+                default => $others->search(fn ($o) => $o->section_key === $sectionKey) === false
+                    ? $others->count()
+                    : $others->search(fn ($o) => $o->section_key === $sectionKey),
+            };
+
+            $field->section_label = $sectionLabel;
+            $field->section_key = $sectionKey;
+            $others->splice($index, 0, [$field]);
+
+            foreach ($others as $i => $f) {
+                $f->order = ($i + 1) * 10;
+                $f->isDirty() && $f->save();
+            }
+        });
+    }
+
     /** Tipos com valor por omissão personalizável (data e hora ficam sempre com o momento atual). */
     private const CUSTOM_DEFAULT_TYPES = ['single_select', 'multi_select', 'boolean', 'rating', 'counter', 'integer', 'decimal', 'slider', 'text', 'long_text', 'phone', 'email'];
 
@@ -382,6 +414,45 @@ class FormFieldsRelationManager extends RelationManager
                         });
 
                         Notification::make()->success()->title('Pergunta duplicada.')->body('Edite a cópia para ajustar o que for preciso.')->send();
+                    }),
+                // Mudar a pergunta de sítio: outra secção e/ou outra posição ("no início" ou "depois de …").
+                Action::make('move')
+                    ->label('Mover')
+                    ->icon('heroicon-o-arrows-up-down')
+                    ->color('gray')
+                    ->visible($editable)
+                    ->modalHeading(fn (ProjectFormField $f) => 'Mover "'.$f->label.'"')
+                    ->modalSubmitActionLabel('Mover')
+                    ->fillForm(fn (ProjectFormField $f) => [
+                        'section_label' => $f->section_label,
+                        'after' => $this->project()->formFields()->where('section_key', $f->section_key)
+                            ->where('order', '<', $f->order)->reorder()->orderByDesc('order')->value('field_key') ?? self::MOVE_TO_START,
+                    ])
+                    ->schema(fn (ProjectFormField $f) => [
+                        TextInput::make('section_label')
+                            ->label('Secção')
+                            ->required()
+                            ->datalist(fn () => $this->project()->formFields()->reorder('order')->pluck('section_label')->unique()->values()->all())
+                            ->helperText('Escolha uma existente ou escreva uma nova (fica no fim do formulário).')
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(fn (Set $set) => $set('after', self::MOVE_TO_START)),
+                        Select::make('after')
+                            ->label('Posição')
+                            ->required()
+                            ->options(fn (Get $get) => [self::MOVE_TO_START => 'No início da secção'] + $this->project()->formFields()
+                                ->where('section_label', $get('section_label'))
+                                ->whereKeyNot($f->id)
+                                ->reorder()->orderBy('order')
+                                ->pluck('label', 'field_key')
+                                ->map(fn ($label) => 'Depois de: '.$label)
+                                ->all()),
+                    ])
+                    ->action(function (ProjectFormField $f, array $data) {
+                        $project = $this->project();
+                        $this->guard(fn () => $this->manager()->canEditForm($project, auth()->user())
+                            ?: throw new ProjectRuleException('O formulário está bloqueado.'));
+                        $this->moveField($f, trim($data['section_label']), $data['after']);
+                        Notification::make()->success()->title('Pergunta movida.')->send();
                     }),
                 Action::make('toggleActive')
                     ->label(fn (ProjectFormField $f) => $f->active ? 'Desativar' : 'Reativar')
