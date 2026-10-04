@@ -92,6 +92,16 @@ A linha começa por `ssh-ed25519`. O ficheiro **sem** `.pub` é privado: nunca o
 | Backups | **Ativar** | Cópia diária do servidor inteiro (+~20 % do preço) |
 | Name | `ecogestus-01` | |
 
+As restantes opções do mesmo ecrã:
+
+| Opção | O que é | O que fazer |
+|---|---|---|
+| Volumes | Discos extra, pagos à parte (~0,05 €/GB/mês) | **Deixar vazio.** Os 40 GB do servidor chegam. Os volumes não entram nos Backups da Hetzner; se faltar espaço para fotografias, usar o Object Storage (§14) |
+| Firewalls | Regras de quem pode ligar ao servidor | **Criar aqui** em *Create Firewall*, com as regras da tabela *Firewall* abaixo. Fica ativa desde o primeiro minuto |
+| Placement groups | Espalhar vários servidores por máquinas físicas diferentes | **Deixar vazio.** Só serve com 2 ou mais servidores |
+| Labels | Etiquetas para organizar (chave = valor) | Opcional: `app=geotrack`, `ambiente=producao` |
+| Cloud config | Script que corre no primeiro arranque (cloud-init) | **Deixar vazio.** A preparação é feita nos passos 5 e 6, por SSH |
+
 4. *Create & Buy now*. Anote o **endereço IPv4** do servidor (ex.: `203.0.113.10`).
 
 ### Firewall
