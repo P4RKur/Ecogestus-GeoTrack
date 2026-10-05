@@ -20,7 +20,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Em produção o HTTPS termina no proxy (Coolify): o arranque corre antes de o pedido ser
+        // reconhecido como https, e os endereços gerados nessa fase (favicon e scripts do painel)
+        // saíam com http:// — bloqueados pelo browser. No register, antes do painel ser configurado.
+        if (str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
     }
 
     /**
@@ -28,12 +33,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Em produção o HTTPS termina no proxy (Coolify): sem isto, asset()/url() no arranque saem
-        // com http:// e o browser bloqueia esses scripts numa página https (ex.: setas dos percursos).
-        if (str_starts_with((string) config('app.url'), 'https://')) {
-            URL::forceScheme('https');
-        }
-
         Model::shouldBeStrict(! $this->app->isProduction());
 
         // Datas guardadas em UTC; o painel mostra-as na hora da sede (configurável).
