@@ -35,6 +35,20 @@ class HttpsUrlsTest extends TestCase
         $this->assertStringStartsWith('https://', $arrows);
     }
 
+    public function test_page_behind_proxy_serves_https_assets_even_without_https_app_url(): void
+    {
+        // pedido como chega do Coolify: http para a aplicação, https no cabeçalho do proxy
+        $html = $this->withHeaders(['X-Forwarded-Proto' => 'https', 'X-Forwarded-Port' => '443'])
+            ->get('/admin/login')->assertOk()->getContent();
+
+        preg_match('/<link[^>]+rel="icon"[^>]+href="([^"]+)"/', $html, $favicon);
+        preg_match('/src="([^"]*route-arrows[^"]*)"/', $html, $arrows);
+
+        $this->assertStringStartsWith('https://', $favicon[1] ?? '');
+        $this->assertStringStartsWith('https://', $arrows[1] ?? '');
+        $this->assertFileExists(public_path('js/geotrack/route-arrows.js'));
+    }
+
     public function test_development_keeps_http(): void
     {
         config(['app.url' => 'http://localhost:8000']);

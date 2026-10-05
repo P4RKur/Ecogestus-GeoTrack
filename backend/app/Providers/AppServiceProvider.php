@@ -45,8 +45,13 @@ class AppServiceProvider extends ServiceProvider
             Css::make('leaflet-cluster-default', 'https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css'),
             Js::make('leaflet', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'),
             Js::make('leaflet-cluster', 'https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js'),
-            Js::make('route-arrows', asset('js/geotrack/route-arrows.js')), // setas de direção nas rotas
         ]);
+
+        // Setas de direção nas rotas: ficheiro local, publicado em public/js/geotrack/ pelo
+        // `php artisan filament:assets`; o endereço é gerado em cada pedido (já com o https do proxy).
+        FilamentAsset::register([
+            Js::make('route-arrows', resource_path('js/geotrack/route-arrows.js')),
+        ], package: 'geotrack');
 
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(10)->by(
             strtolower((string) $request->input('email')).'|'.$request->ip()

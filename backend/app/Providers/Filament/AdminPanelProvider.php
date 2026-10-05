@@ -35,7 +35,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogo(fn () => view('filament.brand'))
             ->darkModeBrandLogo(fn () => view('filament.brand', ['dark' => true]))
             ->brandLogoHeight('2rem')
-            ->favicon(asset('favicon.png'))
+            ->favicon(fn () => asset('favicon.png')) // gerado em cada pedido (https atrás do proxy)
             // Verde EcoGestus como acento; o resto neutro (ponto 28: "sustentável sem exagerar").
             ->colors([
                 'primary' => Color::hex('#1B6B4A'),
