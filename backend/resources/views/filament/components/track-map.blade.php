@@ -34,7 +34,7 @@
                         .bindPopup(el).addTo(map);
                 });
                 map.fitBounds(route.getBounds(), { padding: [30, 30], maxZoom: 18 });
-                GeoTrackArrows.add(map, runs);
+                try { if (window.GeoTrackArrows) GeoTrackArrows.add(map, runs); } catch (e) { console.warn('Setas do percurso:', e); }
             }
          }">
         <div x-ref="map" style="height:28rem;width:100%;border-radius:.5rem;z-index:0"></div>

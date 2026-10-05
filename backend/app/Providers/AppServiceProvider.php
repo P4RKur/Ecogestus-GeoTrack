@@ -10,6 +10,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -27,6 +28,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Em produção o HTTPS termina no proxy (Coolify): sem isto, asset()/url() no arranque saem
+        // com http:// e o browser bloqueia esses scripts numa página https (ex.: setas dos percursos).
+        if (str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
+
         Model::shouldBeStrict(! $this->app->isProduction());
 
         // Datas guardadas em UTC; o painel mostra-as na hora da sede (configurável).

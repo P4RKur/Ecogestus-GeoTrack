@@ -50,7 +50,8 @@
                     const a = document.createElement('a'); a.href = t.url; a.textContent = 'Abrir percurso →'; a.style.fontWeight = '600';
                     label.appendChild(a);
                     L.polyline(t.line, { color: '#1B6B4A', weight: 4, opacity: .8 }).bindPopup(label).addTo(this.tracksLayer);
-                    this.arrows.push(GeoTrackArrows.add(this.map, t.runs));
+                    // as setas são um extra: se o script não carregou, o resto do mapa continua
+                    try { if (window.GeoTrackArrows) this.arrows.push(GeoTrackArrows.add(this.map, t.runs)); } catch (e) { console.warn('Setas dos percursos:', e); }
                     t.stops.forEach(s => {
                         const el = document.createElement('span'); el.textContent = s.label;
                         L.circleMarker([s.lat, s.lng], { radius: 7, color: '#FFFFFF', weight: 2, fillColor: '#C8741E', fillOpacity: 1 })
@@ -60,7 +61,6 @@
             },
             render(points, tracks = []) {
                 this.layer.clearLayers();
-                this.renderTracks(tracks);
                 const markers = points.map(p => {
                     const m = L.marker([p.lat, p.lng], p.conflict ? { opacity: .75 } : {});
                     // Popup construído com nós DOM (textContent) — dados do terreno nunca viram HTML.
@@ -77,6 +77,8 @@
                     return m;
                 });
                 this.layer.addLayers(markers);
+                // percursos depois dos pontos: um erro aqui nunca deixa o mapa sem os registos
+                try { this.renderTracks(tracks); } catch (e) { console.error('Percursos no mapa:', e); }
                 const bounds = L.latLngBounds([]);
                 if (markers.length) bounds.extend(this.layer.getBounds());
                 if (tracks.length) bounds.extend(this.tracksLayer.getBounds());
