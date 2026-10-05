@@ -27,6 +27,12 @@ class TrackAnalyzer
 
     public const MIN_MOVE_BETWEEN_STOPS_S = 30;
 
+    /** Suavização: média ponderada (1/precisão²) dos pontos até SMOOTH_HALF_WINDOW_S antes e depois. */
+    public const SMOOTH_HALF_WINDOW_S = 10;
+
+    /** Precisão mínima atribuída a um ponto suavizado (o GPS nunca é melhor do que isto). */
+    public const SMOOTH_MIN_ACCURACY_M = 3.0;
+
     /**
      * @param  list<array{t: int, lat: float, lng: float, acc?: float|null}>  $points  t em segundos (epoch)
      * @return array{distance_m: float, duration_s: int, moving_s: int, stopped_s: int, stops: int,
@@ -42,6 +48,9 @@ class TrackAnalyzer
         if ($n < 2) {
             return $this->totals([], $n);
         }
+
+        // 0. suavização: tira o tremor do GPS (andar devagar com ±10–25 m passa a ser detetado)
+        $p = $this->smooth($p);
 
         // 1. distância entre âncoras (contra o tremor do GPS)
         $d = array_fill(0, $n, 0.0);
@@ -130,6 +139,41 @@ class TrackAnalyzer
         }, $runs);
 
         return $this->totals($segments, $n);
+    }
+
+    /**
+     * Cada ponto passa a ser a média ponderada (peso 1/precisão²) dos pontos a menos de
+     * SMOOTH_HALF_WINDOW_S segundos; a sua precisão passa a max(3 m, metade da original,
+     * 1/√Σpeso). Espelho exato em mobile/lib/core/tracking/track_analyzer.dart.
+     */
+    private function smooth(array $p): array
+    {
+        $n = count($p);
+        $out = [];
+        $lo = 0;
+        for ($i = 0; $i < $n; $i++) {
+            while ($p[$lo]['t'] < $p[$i]['t'] - self::SMOOTH_HALF_WINDOW_S) {
+                $lo++;
+            }
+            $sw = 0.0;
+            $sLat = 0.0;
+            $sLng = 0.0;
+            for ($k = $lo; $k < $n && $p[$k]['t'] <= $p[$i]['t'] + self::SMOOTH_HALF_WINDOW_S; $k++) {
+                $a = max(1.0, (float) ($p[$k]['acc'] ?? 10.0));
+                $w = 1.0 / ($a * $a);
+                $sw += $w;
+                $sLat += $w * $p[$k]['lat'];
+                $sLng += $w * $p[$k]['lng'];
+            }
+            $out[] = [
+                't' => $p[$i]['t'],
+                'lat' => $sLat / $sw,
+                'lng' => $sLng / $sw,
+                'acc' => max(self::SMOOTH_MIN_ACCURACY_M, 0.5 * (float) ($p[$i]['acc'] ?? 0), 1.0 / sqrt($sw)),
+            ];
+        }
+
+        return $out;
     }
 
     private function coalesce(array $runs): array

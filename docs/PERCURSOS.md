@@ -29,6 +29,10 @@ Implementações: `mobile/lib/core/tracking/track_analyzer.dart` e `backend/app/
 testadas com os mesmos casos em `docs/fixtures/tracks.json` (gerados por `docs/fixtures/generate_tracks.py`).
 
 1. **Filtro:** ignoram-se pontos com precisão pior que **50 m**.
+1a. **Suavização:** cada ponto passa a ser a média ponderada (peso 1/precisão²) dos pontos a menos de **10 s**
+   antes e depois; a sua precisão passa a `max(3 m, metade da original, 1/√Σpeso)`. Tira o tremor do GPS: andar
+   a passo lento com ±10–25 m (junto a edifícios) passa a contar como movimento, e parado continua parado.
+   Os passos seguintes usam os pontos suavizados. Depois de alterar o algoritmo: `php artisan tracks:recompute`.
 2. **Âncora contra o "tremor" do GPS:** mantém-se um ponto âncora; um ponto novo só avança a âncora quando está a
    mais de `max(5 m, precisão da âncora)` dela — essa distância fica associada ao ponto.
 3. **Movimento:** para cada ponto *i*, a referência é o último ponto com pelo menos **30 s** de antecedência

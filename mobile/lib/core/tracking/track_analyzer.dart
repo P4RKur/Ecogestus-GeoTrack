@@ -94,10 +94,19 @@ class TrackAnalyzer {
   static const minStopS = 60;
   static const minMoveBetweenStopsS = 30;
 
+  /// Suavização: média ponderada (1/precisão²) dos pontos até [smoothHalfWindowS] antes e depois.
+  static const smoothHalfWindowS = 10;
+
+  /// Precisão mínima atribuída a um ponto suavizado.
+  static const smoothMinAccuracyM = 3.0;
+
   TrackStats analyze(List<TrackSample> input) {
-    final p = [...input.where((x) => (x.acc ?? 0) <= maxAccuracyM)]..sort((a, b) => a.t.compareTo(b.t));
-    final n = p.length;
+    final raw = [...input.where((x) => (x.acc ?? 0) <= maxAccuracyM)]..sort((a, b) => a.t.compareTo(b.t));
+    final n = raw.length;
     if (n < 2) return TrackStats(distanceM: 0, durationS: 0, movingS: 0, stoppedS: 0, segments: const [], pointsUsed: n);
+
+    // 0. suavização: tira o tremor do GPS (andar devagar com ±10–25 m passa a ser detetado)
+    final p = _smooth(raw);
 
     // 1. distância entre âncoras (contra o tremor do GPS)
     final d = List<double>.filled(n, 0);
@@ -183,6 +192,33 @@ class TrackAnalyzer {
       segments: segments,
       pointsUsed: n,
     );
+  }
+
+  /// Espelho exato de TrackAnalyzer::smooth() no servidor.
+  List<TrackSample> _smooth(List<TrackSample> p) {
+    final n = p.length;
+    final out = <TrackSample>[];
+    var lo = 0;
+    for (var i = 0; i < n; i++) {
+      while (p[lo].t < p[i].t - smoothHalfWindowS) {
+        lo++;
+      }
+      var sw = 0.0, sLat = 0.0, sLng = 0.0;
+      for (var k = lo; k < n && p[k].t <= p[i].t + smoothHalfWindowS; k++) {
+        final a = math.max(1.0, p[k].acc ?? 10.0);
+        final w = 1.0 / (a * a);
+        sw += w;
+        sLat += w * p[k].lat;
+        sLng += w * p[k].lng;
+      }
+      out.add(TrackSample(
+        t: p[i].t,
+        lat: sLat / sw,
+        lng: sLng / sw,
+        acc: math.max(smoothMinAccuracyM, math.max(0.5 * (p[i].acc ?? 0), 1.0 / math.sqrt(sw))),
+      ));
+    }
+    return out;
   }
 
   List<_Run> _coalesce(List<_Run> runs) {

@@ -144,6 +144,27 @@ def case_short_stationary():
     }
 
 
+def case_slow_walk_medium_gps():
+    w = Walker(8)
+    w.emit(acc=20)
+    w.walk(300, 1.0, 120, acc=20, jitter=8)  # 5 min a passo lento com GPS médio (dentro/junto a edifícios)
+    return w.points, {
+        'distance_m': [240, 330],
+        'segments': ['moving'],
+    }
+
+
+def case_stationary_medium_gps():
+    w = Walker(9)
+    w.emit(acc=20)
+    w.stay(300, acc=20, jitter=12)  # parado 5 min com GPS médio a oscilar ±12 m
+    return w.points, {
+        'distance_m': [0, 30],
+        'segments': ['stopped'],
+        'moving_s': [0, 0],
+    }
+
+
 CASES = {
     'a pé em linha reta': case_walk_straight,
     'andar, parar 5 min, andar': case_walk_stop_walk,
@@ -152,6 +173,8 @@ CASES = {
     'paragem curta junta-se ao movimento': case_short_stop_merged,
     'de carro e paragem no fim': case_driving,
     'percurso curto sem sair do sítio': case_short_stationary,
+    'a passo lento com GPS médio': case_slow_walk_medium_gps,
+    'parado com GPS médio': case_stationary_medium_gps,
 }
 
 out = []
