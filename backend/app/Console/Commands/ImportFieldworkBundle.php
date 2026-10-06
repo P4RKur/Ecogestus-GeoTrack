@@ -22,6 +22,7 @@ class ImportFieldworkBundle extends Command
     protected $signature = 'geotrack:import-fieldwork
         {source : Ficheiro .json ou endereço https de onde o descarregar}
         {project : Id ou uuid do projeto de destino}
+        {--user=* : Conta de destino quando o email é diferente: email-origem=email-destino}
         {--dry-run : Só verificar; não grava nada}';
 
     protected $description = 'Importar registos, fotografias e percursos exportados de outro servidor';
@@ -42,11 +43,22 @@ class ImportFieldworkBundle extends Command
 
         $this->info(($dry ? '[VERIFICAÇÃO] ' : '')."Origem: {$bundle['source']['project']} → destino: {$project->name}");
 
-        // utilizadores: pelo email; têm de existir e ser membros do projeto de destino
-        $emails = collect($bundle['records'])->pluck('user_email')->merge(collect($bundle['tracks'])->pluck('user_email'))->unique();
-        $users = User::whereIn('email', $emails)->get()->keyBy('email');
-        if ($absent = $emails->diff($users->keys())->values()->all()) {
-            $this->error('Contas inexistentes neste servidor: '.implode(', ', $absent).'. Crie-as (mesmo email) e volte a correr.');
+        // utilizadores: pelo email (ou pelo --user origem=destino); têm de existir e ser membros do projeto
+        $map = collect($this->option('user'))->mapWithKeys(function ($pair) {
+            [$from, $to] = array_pad(explode('=', $pair, 2), 2, '');
+
+            return [mb_strtolower(trim($from)) => trim($to)];
+        });
+        $sources = collect($bundle['records'])->merge($bundle['tracks'])
+            ->mapWithKeys(fn ($x) => [$x['user_email'] => $x['user_name'] ?? $x['user_email']]);
+        $users = $sources->map(fn ($name, $email) => User::where('email', $map[mb_strtolower($email)] ?? $email)->first());
+
+        $this->table(['Técnico na origem', 'Email na origem', 'Conta de destino'], $sources->map(fn ($name, $email) => [
+            $name, $email, $users[$email] ? "{$users[$email]->name} <{$users[$email]->email}>" : '— NÃO ENCONTRADA —',
+        ])->values()->all());
+
+        if ($users->contains(null)) {
+            $this->error('Há técnicos sem conta de destino. Indique-a com --user="email-origem=email-destino" (uma por técnico).');
 
             return self::FAILURE;
         }

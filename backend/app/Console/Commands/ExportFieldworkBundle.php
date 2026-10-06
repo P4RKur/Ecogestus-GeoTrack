@@ -59,6 +59,7 @@ class ExportFieldworkBundle extends Command
                 return [
                     'uuid' => $r->uuid,
                     'user_email' => $r->user->email,
+                    'user_name' => $r->user->name,
                     'source_code' => $r->code,
                     'form_version' => $r->formVersion?->version,
                     'status' => $r->status,
@@ -97,6 +98,7 @@ class ExportFieldworkBundle extends Command
             'tracks' => $tracks->map(fn (Track $t) => [
                 'uuid' => $t->uuid,
                 'user_email' => $t->user->email,
+                'user_name' => $t->user->name,
                 'device_id' => $t->device_id,
                 'started_at' => $t->started_at->toIso8601String(),
                 'ended_at' => $t->ended_at->toIso8601String(),

@@ -84,6 +84,35 @@ class FieldworkTransferTest extends TestCase
         @unlink($bundle);
     }
 
+    public function test_technician_with_different_email_is_mapped_with_user_option(): void
+    {
+        Storage::fake('local');
+        $teste = $this->technician(['email' => 'nuno.teste@example.com', 'name' => 'Nuno T.']);
+        $source = $this->saoVicente([$teste]);
+        Sanctum::actingAs($teste);
+        $payload = $this->recordPayload($source);
+        $this->postJson('/api/v1/sync/push', ['records' => [$payload]])->assertOk();
+
+        $bundle = tempnam(sys_get_temp_dir(), 'gtfw');
+        $this->artisan('geotrack:export-fieldwork', ['project' => $source->id, 'file' => $bundle])->assertSuccessful();
+        Record::query()->forceDelete();
+        $teste->update(['email' => 'so-existe-no-teste@example.com']); // o servidor de destino não tem esta conta
+
+        $producao = $this->technician(['email' => 'nuno.tomas@example.com', 'name' => 'Nuno Tomás']);
+        $target = $this->saoVicente([$producao], ['name' => 'Produção']);
+
+        $this->artisan('geotrack:import-fieldwork', ['source' => $bundle, 'project' => $target->id])
+            ->expectsOutputToContain('--user=')
+            ->assertFailed();
+        $this->assertSame(0, Record::count());
+
+        $this->artisan('geotrack:import-fieldwork', ['source' => $bundle, 'project' => $target->id,
+            '--user' => ['Nuno.Teste@example.com=nuno.tomas@example.com']])->assertSuccessful();
+
+        $this->assertSame($producao->id, Record::where('uuid', $payload['uuid'])->value('user_id'));
+        @unlink($bundle);
+    }
+
     public function test_import_refuses_when_technician_account_is_missing(): void
     {
         $bundle = tempnam(sys_get_temp_dir(), 'gtfw');
