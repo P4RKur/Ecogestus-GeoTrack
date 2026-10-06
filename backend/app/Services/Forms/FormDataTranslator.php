@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 class FormDataTranslator
 {
     /** Resposta sem opção correspondente no destino (false é uma resposta válida: "Não"). */
-    private const NO_MATCH = '__geotrack_sem_correspondencia__';
+    public const NO_MATCH = '__geotrack_sem_correspondencia__';
 
     /** @var array<string, array{to: ?string, how: string}> */
     private array $fields = [];
@@ -96,6 +96,31 @@ class FormDataTranslator
         }
 
         return ['data' => $out, 'problems' => $problems];
+    }
+
+    /**
+     * Valor para uma pergunta de destino escrito à mão (--set): numa escolha aceita o texto da opção
+     * ("Não", "120 L") ou o identificador; num sim/não aceita Sim/Não/true/false.
+     */
+    public function targetValue(string $key, string $text): mixed
+    {
+        $field = $this->target[$key] ?? null;
+        if (! $field) {
+            return self::NO_MATCH;
+        }
+        if ($options = collect($field['options'] ?? [])->all()) {
+            $o = collect($options)->first(fn ($o) => self::norm($o['label'] ?? '') === self::norm($text) || ($o['value'] ?? null) === $text);
+
+            return $o ? $o['value'] : self::NO_MATCH;
+        }
+
+        return match (true) {
+            ($field['type'] ?? null) === 'boolean' => match (self::norm($text)) {
+                'sim', 'true' => true, 'nao', 'false' => false, default => self::NO_MATCH,
+            },
+            is_numeric($text) => $text + 0,
+            default => $text,
+        };
     }
 
     /** Valor convertido, ou NO_MATCH se não há opção correspondente. */

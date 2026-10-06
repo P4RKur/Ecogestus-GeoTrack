@@ -76,4 +76,13 @@ class FormDataTranslatorTest extends TestCase
         $t = new FormDataTranslator($this->source(), $this->target(), ['so_no_teste' => '-']);
         $this->assertSame(['data' => [], 'problems' => []], $t->translate(['so_no_teste' => 'x']));
     }
+
+    public function test_hand_written_answer_accepts_option_text(): void
+    {
+        $t = new FormDataTranslator($this->source(), $this->target());
+
+        $this->assertSame('nao', $t->targetValue('existem_outros_tipos_de_contentores', 'Não'));
+        $this->assertSame('120l', $t->targetValue('volume_dos_contentores_de_papel_cartao', '120 L'));
+        $this->assertSame(FormDataTranslator::NO_MATCH, $t->targetValue('existem_outros_tipos_de_contentores', 'Talvez'));
+    }
 }

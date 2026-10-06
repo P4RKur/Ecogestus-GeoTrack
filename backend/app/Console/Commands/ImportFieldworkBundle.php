@@ -89,10 +89,13 @@ class ImportFieldworkBundle extends Command
                 $translated = isset($translators[$r['form_version']])
                     ? $translators[$r['form_version']]->translate($r['form_data'])
                     : ['data' => $r['form_data'], 'problems' => []];
-                foreach ($sets as $key => $value) {
+                foreach ($sets as $key => $text) {
                     $current = $translated['data'][$key] ?? null;
                     if ($current === null || $current === '' || $current === []) {
-                        $translated['data'][$key] = $this->scalar($value);
+                        $value = isset($translators[$r['form_version']]) ? $translators[$r['form_version']]->targetValue($key, $text) : $this->scalar($text);
+                        $value === FormDataTranslator::NO_MATCH
+                            ? $translated['problems'][] = "--set {$key}: \"{$text}\" não é uma resposta possível"
+                            : $translated['data'][$key] = $value;
                     }
                 }
 
