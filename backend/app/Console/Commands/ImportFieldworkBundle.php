@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Photo;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Forms\FormDataTranslator;
 use App\Services\Sync\PushService;
 use App\Services\Tracks\TrackUploadService;
 use Illuminate\Console\Command;
@@ -23,6 +24,8 @@ class ImportFieldworkBundle extends Command
         {source : Ficheiro .json ou endereço https de onde o descarregar}
         {project : Id ou uuid do projeto de destino}
         {--user=* : Conta de destino quando o email é diferente: email-origem=email-destino}
+        {--field=* : Pergunta de destino quando a correspondência automática falha: chave-origem=chave-destino (ou =- para descartar)}
+        {--set=* : Resposta para uma pergunta de destino que a origem não tem: chave=valor (só se vier vazia)}
         {--dry-run : Só verificar; não grava nada}';
 
     protected $description = 'Importar registos, fotografias e percursos exportados de outro servidor';
@@ -64,14 +67,45 @@ class ImportFieldworkBundle extends Command
             return self::FAILURE;
         }
 
+        // respostas: das perguntas do formulário de origem para as do destino (docs: FormDataTranslator)
+        $manual = $this->pairs($this->option('field'));
+        $translators = collect($bundle['forms'] ?? [])->map(fn ($schema) => new FormDataTranslator($schema, $project->currentFormVersion->schema, $manual));
+        $sets = $this->pairs($this->option('set'));
+
+        foreach ($translators as $version => $t) {
+            $this->line("Perguntas (formulário de origem v{$version} → destino v{$project->currentFormVersion->version}):");
+            $this->table(['Pergunta na origem', 'Pergunta no destino', 'Correspondência'], $t->mapping());
+            if ($left = $t->unfilledTargets()) {
+                $this->line('Perguntas do destino sem resposta na origem: '.implode(', ', $left));
+            }
+        }
+
         $rows = [];
         $ok = true;
 
         DB::beginTransaction();
         try {
             foreach ($bundle['records'] as $r) {
+                $translated = isset($translators[$r['form_version']])
+                    ? $translators[$r['form_version']]->translate($r['form_data'])
+                    : ['data' => $r['form_data'], 'problems' => []];
+                foreach ($sets as $key => $value) {
+                    $current = $translated['data'][$key] ?? null;
+                    if ($current === null || $current === '' || $current === []) {
+                        $translated['data'][$key] = $this->scalar($value);
+                    }
+                }
+
+                if ($translated['problems']) {
+                    $ok = false;
+                    $rows[] = ['Registo', $r['source_code'], '—', $users[$r['user_email']]->name, 'rejected', implode('; ', $translated['problems'])];
+
+                    continue;
+                }
+
                 $item = [
-                    ...collect($r)->except(['user_email', 'source_code', 'photos'])->all(),
+                    ...collect($r)->except(['user_email', 'user_name', 'source_code', 'photos'])->all(),
+                    'form_data' => $translated['data'],
                     'project_uuid' => $project->uuid,
                     'form_version' => $project->currentFormVersion->version,
                     'photos' => collect($r['photos'])->map(fn ($p) => collect($p)->except('content_base64')->all())->all(),
@@ -112,6 +146,27 @@ class ImportFieldworkBundle extends Command
         }
 
         return $ok ? self::SUCCESS : self::FAILURE;
+    }
+
+    /** @return array<string, string> "a=b" → [a => b] */
+    private function pairs(array $options): array
+    {
+        return collect($options)->mapWithKeys(function ($pair) {
+            [$from, $to] = array_pad(explode('=', $pair, 2), 2, '');
+
+            return [trim($from) => trim($to)];
+        })->all();
+    }
+
+    /** "3" → 3, "true"/"false" → bool, resto texto. */
+    private function scalar(string $v): mixed
+    {
+        return match (true) {
+            $v === 'true' => true,
+            $v === 'false' => false,
+            is_numeric($v) => $v + 0,
+            default => $v,
+        };
     }
 
     /** Grava o ficheiro de uma fotografia cujos metadados chegaram no push (como POST /photos/{uuid}/file). */

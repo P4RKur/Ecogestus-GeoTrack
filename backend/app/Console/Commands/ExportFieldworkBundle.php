@@ -55,6 +55,9 @@ class ExportFieldworkBundle extends Command
             'format' => 'geotrack-fieldwork-1',
             'exported_at' => now()->toIso8601String(),
             'source' => ['app_url' => config('app.url'), 'project' => $project->name, 'project_uuid' => $project->uuid],
+            // formulários de origem: o destino traduz as respostas pelas perguntas com o mesmo texto
+            'forms' => $records->pluck('formVersion')->filter()->unique('id')
+                ->mapWithKeys(fn ($v) => [$v->version => $v->schema])->all(),
             'records' => $records->map(function (Record $r) use (&$missing) {
                 return [
                     'uuid' => $r->uuid,
