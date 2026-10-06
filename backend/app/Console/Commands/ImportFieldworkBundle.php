@@ -38,6 +38,7 @@ class ImportFieldworkBundle extends Command
             return self::FAILURE;
         }
 
+        $this->line('A ler o ficheiro…');
         $bundle = $this->load($this->argument('source'));
         $dry = (bool) $this->option('dry-run');
 
@@ -149,7 +150,7 @@ class ImportFieldworkBundle extends Command
     private function load(string $source): array
     {
         $json = str_starts_with($source, 'https://') || str_starts_with($source, 'http://')
-            ? Http::timeout(300)->get($source)->throw()->body()
+            ? Http::timeout(1800)->get($source)->throw()->body() // ficheiros grandes por ligações lentas
             : (is_file($source) ? file_get_contents($source) : throw new RuntimeException("Ficheiro não encontrado: {$source}"));
 
         $bundle = json_decode($json, true);
