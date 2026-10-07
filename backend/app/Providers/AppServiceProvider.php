@@ -51,6 +51,7 @@ class AppServiceProvider extends ServiceProvider
         // `php artisan filament:assets`; o endereço é gerado em cada pedido (já com o https do proxy).
         FilamentAsset::register([
             Js::make('route-arrows', resource_path('js/geotrack/route-arrows.js')),
+            Js::make('track-ends', resource_path('js/geotrack/track-ends.js')), // início e fim dos percursos
         ], package: 'geotrack');
 
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(10)->by(

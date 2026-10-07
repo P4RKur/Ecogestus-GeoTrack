@@ -10,6 +10,9 @@
         'label' => 'Parado '.$s->started_at->timezone($tz)->format('H:i').'–'.$s->ended_at->timezone($tz)->format('H:i')
             .' · '.\App\Models\Track::formatDuration($s->duration_s),
     ])->all();
+    // percurso que passa a meia-noite: o fim leva a data
+    $start = $track->started_at->timezone($tz)->format('H:i');
+    $end = $track->ended_at->timezone($tz)->format($track->ended_at->timezone($tz)->isSameDay($track->started_at->timezone($tz)) ? 'H:i' : 'd/m H:i');
 @endphp
 
 @if (count($line) < 2)
@@ -24,22 +27,38 @@
                 const map = L.map(this.$refs.map, { scrollWheelZoom: false });
                 L.tileLayer(@js(config('geotrack.map_tiles_url')), { maxZoom: 19, attribution: @js(config('geotrack.map_tiles_attribution')) }).addTo(map);
                 const route = L.polyline(line, { color: '#1B6B4A', weight: 5, opacity: .9 }).addTo(map);
-                L.circleMarker(line[0], { radius: 9, color: '#FFFFFF', weight: 3, fillColor: '#1E8E3E', fillOpacity: 1 })
-                    .bindTooltip('Início').addTo(map);
-                L.circleMarker(line[line.length - 1], { radius: 9, color: '#FFFFFF', weight: 3, fillColor: '#14231C', fillOpacity: 1 })
-                    .bindTooltip('Fim').addTo(map);
                 stops.forEach(s => {
                     const el = document.createElement('span'); el.textContent = s.label;
                     L.circleMarker([s.lat, s.lng], { radius: 8, color: '#FFFFFF', weight: 2, fillColor: '#C8741E', fillOpacity: 1 })
                         .bindPopup(el).addTo(map);
                 });
-                map.fitBounds(route.getBounds(), { padding: [30, 30], maxZoom: 18 });
+                const fit = () => map.fitBounds(route.getBounds(), { padding: [30, 30], maxZoom: 18 });
+                fit();
+                // a secção ainda pode mudar de largura depois de desenhada: reenquadrar quando o tamanho
+                // estabiliza, para o percurso inteiro (com início e fim) caber no ecrã
+                let touched = false;
+                map.on('dragstart', () => { touched = true; });
+                this.$refs.map.addEventListener('wheel', () => { touched = true; }, { passive: true });
+                const until = Date.now() + 3000;
+                let resized = null;
+                new ResizeObserver(() => {
+                    clearTimeout(resized);
+                    resized = setTimeout(() => {
+                        map.invalidateSize();
+                        if (!touched && Date.now() < until) fit();
+                    }, 150);
+                }).observe(this.$refs.map);
                 try { if (window.GeoTrackArrows) GeoTrackArrows.add(map, runs); } catch (e) { console.warn('Setas do percurso:', e); }
+                // início e fim por cima de tudo, com a hora sempre visível
+                try {
+                    if (window.GeoTrackEnds) GeoTrackEnds.add(map, line, { start: @js($start), end: @js($end), permanent: true });
+                } catch (e) { console.warn('Início/fim do percurso:', e); }
             }
          }">
         <div x-ref="map" style="height:28rem;width:100%;border-radius:.5rem;z-index:0"></div>
         <p style="font-size:.8rem;opacity:.75;margin-top:.5rem">
-            <span style="color:#1E8E3E">●</span> início &nbsp; <span style="color:#14231C">●</span> fim &nbsp;
+            <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('start') : ''"></span> início &nbsp;
+            <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('end') : ''"></span> fim &nbsp;
             <span style="color:#C8741E">●</span> paragem (toque para ver a hora e a duração) &nbsp;
             <span style="display:inline-block;transform:translateY(1px)">&#10148;</span> sentido do percurso (a cada 50 m)
         </p>

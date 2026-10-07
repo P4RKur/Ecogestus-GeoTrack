@@ -258,6 +258,8 @@ class ProjectMap extends Page
                     'label' => $t->user->name.' · '.$t->started_at->timezone($tz)->format('d/m/Y H:i')
                         .' · '.Track::formatDistance($t->distance_m).' · '.Track::formatDuration($t->duration_s),
                     'url' => TrackResource::getUrl('view', ['record' => $t]),
+                    'start' => $t->user->name.' · '.$t->started_at->timezone($tz)->format('d/m H:i'),
+                    'end' => $t->user->name.' · '.$t->ended_at->timezone($tz)->format('d/m H:i'),
                     'runs' => $t->movingRuns(self::MAX_TRACK_POINTS),
                     'stops' => $t->stopSegments->map(fn ($s) => [
                         'lat' => $s->latitude,

@@ -73,6 +73,7 @@
                     L.polyline(t.line, { color: '#1B6B4A', weight: 4, opacity: .8 }).bindPopup(label).addTo(this.tracksLayer);
                     // as setas são um extra: se o script não carregou, o resto do mapa continua
                     try { if (window.GeoTrackArrows) this.arrows.push(GeoTrackArrows.add(this.map, t.runs)); } catch (e) { console.warn('Setas dos percursos:', e); }
+                    try { if (window.GeoTrackEnds) GeoTrackEnds.add(this.map, t.line, { start: t.start, end: t.end, layer: this.tracksLayer }); } catch (e) { console.warn('Início/fim dos percursos:', e); }
                     t.stops.forEach(s => {
                         const el = document.createElement('span'); el.textContent = s.label;
                         L.circleMarker([s.lat, s.lng], { radius: 7, color: '#FFFFFF', weight: 2, fillColor: '#C8741E', fillOpacity: 1 })
@@ -117,4 +118,13 @@
          }">
         <div x-ref="map" style="height:70vh;min-height:24rem;width:100%;border-radius:.75rem;z-index:0"></div>
     </div>
+    @if ($showTracks)
+        <p style="font-size:.8rem;opacity:.75;margin-top:-.5rem">
+            <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('start') : ''"></span> início &nbsp;
+            <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('end') : ''"></span> fim &nbsp;
+            <span style="color:#C8741E">●</span> paragem &nbsp;
+            <span style="display:inline-block;transform:translateY(1px)">&#10148;</span> sentido do percurso
+            — passe o rato (ou toque) nas marcas para ver o técnico e a hora
+        </p>
+    @endif
 </x-filament-panels::page>
