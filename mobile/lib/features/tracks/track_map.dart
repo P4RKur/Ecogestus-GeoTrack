@@ -33,7 +33,7 @@ class TrackMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final center = points.isNotEmpty ? points.last : const LatLng(16.886, -24.988);
+    final center = points.isNotEmpty ? points.last : const LatLng(32.80, -17.04); // São Vicente (Madeira)
     final stops = segments.where((s) => !s.moving && s.lat != null);
     final arrows = RouteArrows.along(RouteArrows.movingRuns(samples, segments));
 

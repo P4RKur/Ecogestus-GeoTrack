@@ -49,7 +49,7 @@ class ProjectForm
                 ->schema([
                     TextInput::make('country')->label('País')->maxLength(255),
                     TextInput::make('municipality')->label('Município')->maxLength(255),
-                    TextInput::make('location')->label('Local')->placeholder('São Vicente, Cabo Verde')->maxLength(255)->columnSpanFull(),
+                    TextInput::make('location')->label('Local')->placeholder('São Vicente, Madeira')->maxLength(255)->columnSpanFull(),
                     DatePicker::make('start_date')->label('Data de início')->native(false)->displayFormat('d/m/Y'),
                     DatePicker::make('end_date')->label('Data de fim')->native(false)->displayFormat('d/m/Y')->afterOrEqual('start_date'),
                 ]),
