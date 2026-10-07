@@ -1,17 +1,20 @@
 <?php
 
 use App\Models\Photo;
+use App\Services\Photos\PhotoThumbnails;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
 
 // Serve fotografias quando o disco não suporta URLs temporários (ex: disco local em dev).
-Route::get('photos/{photo:uuid}/file', function (Request $request, Photo $photo) {
-    $key = $request->boolean('thumb') ? ($photo->thumb_key ?? $photo->storage_key) : $photo->storage_key;
+// Com ?thumb=1 serve a miniatura, gerada na primeira vez (Galeria do painel).
+Route::get('photos/{photo:uuid}/file', function (Request $request, Photo $photo, PhotoThumbnails $thumbnails) {
+    $key = $request->boolean('thumb') ? ($thumbnails->ensure($photo) ?? $photo->storage_key) : $photo->storage_key;
     abort_unless($key && Photo::disk()->exists($key), 404);
 
-    return Photo::disk()->response($key);
+    // privado: o URL é assinado e expira; o browser pode reutilizar enquanto for válido
+    return Photo::disk()->response($key, headers: ['Cache-Control' => 'private, max-age=3600']);
 })->middleware('signed')->name('photos.file');
 
 // Link permanente para uma fotografia (usado nas exportações): só administradores com sessão;

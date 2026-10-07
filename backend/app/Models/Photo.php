@@ -81,6 +81,27 @@ class Photo extends Model
         ]);
     }
 
+    /**
+     * URL assinado que se mantém igual durante a hora (expira no início da hora seguinte + 1 h):
+     * a Galeria volta a desenhar a página ao filtrar e o browser reaproveita as imagens já carregadas.
+     */
+    public function stableUrl(bool $thumb = false): ?string
+    {
+        if (! $this->storage_key || ! $this->isUploaded()) {
+            return null;
+        }
+        // S3: URL temporário do próprio armazenamento. Disco local (mesmo com "serve"): a nossa rota,
+        // que gera a miniatura na primeira vez.
+        if (config('filesystems.disks.'.config('geotrack.photos_disk').'.driver') === 's3') {
+            return $this->temporaryUrl($thumb, 60);
+        }
+
+        return \URL::temporarySignedRoute('photos.file', now()->addHours(2)->startOfHour(), [
+            'photo' => $this->uuid,
+            'thumb' => (int) $thumb,
+        ]);
+    }
+
     public static function storageKeyFor(Project $project, Record $record, string $photoUuid, string $ext = 'jpg'): string
     {
         return "projects/{$project->uuid}/records/{$record->uuid}/{$photoUuid}.{$ext}";
