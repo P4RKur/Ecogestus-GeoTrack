@@ -57,32 +57,34 @@
 
     <div wire:ignore
          x-data="{
-            map: null,
-            layer: null,
-            tracksLayer: null,
-            arrows: [],
+            // Mapa e camadas do Leaflet guardados FORA dos dados reativos do Alpine (em this.$refs.map._gt):
+            // embrulhados num proxy, o Leaflet não desliga as marcas antigas ao redesenhar e as que ficam
+            // deixam de acompanhar o zoom (marcas de início/fim fora da linha).
+            gt() { return this.$refs.map._gt; },
             renderTracks(tracks) {
-                this.tracksLayer.clearLayers();
-                this.arrows.forEach(a => a.remove());
-                this.arrows = [];
+                const { map, tracksLayer } = this.gt();
+                tracksLayer.clearLayers();
+                this.gt().arrows.forEach(a => a.remove());
+                this.gt().arrows = [];
                 tracks.forEach(t => {
                     const label = document.createElement('div');
                     const title = document.createElement('div'); title.textContent = t.label; label.appendChild(title);
                     const a = document.createElement('a'); a.href = t.url; a.textContent = 'Abrir percurso →'; a.style.fontWeight = '600';
                     label.appendChild(a);
-                    L.polyline(t.line, { color: '#1B6B4A', weight: 4, opacity: .8 }).bindPopup(label).addTo(this.tracksLayer);
+                    L.polyline(t.line, { color: '#1B6B4A', weight: 4, opacity: .8 }).bindPopup(label).addTo(tracksLayer);
                     // as setas são um extra: se o script não carregou, o resto do mapa continua
-                    try { if (window.GeoTrackArrows) this.arrows.push(GeoTrackArrows.add(this.map, t.runs)); } catch (e) { console.warn('Setas dos percursos:', e); }
-                    try { if (window.GeoTrackEnds) GeoTrackEnds.add(this.map, t.line, { start: t.start, end: t.end, layer: this.tracksLayer }); } catch (e) { console.warn('Início/fim dos percursos:', e); }
+                    try { if (window.GeoTrackArrows) this.gt().arrows.push(GeoTrackArrows.add(map, t.runs)); } catch (e) { console.warn('Setas dos percursos:', e); }
+                    try { if (window.GeoTrackEnds) GeoTrackEnds.add(map, t.line, { start: t.start, end: t.end, layer: tracksLayer }); } catch (e) { console.warn('Início/fim dos percursos:', e); }
                     t.stops.forEach(s => {
                         const el = document.createElement('span'); el.textContent = s.label;
                         L.circleMarker([s.lat, s.lng], { radius: 7, color: '#FFFFFF', weight: 2, fillColor: '#C8741E', fillOpacity: 1 })
-                            .bindPopup(el).addTo(this.tracksLayer);
+                            .bindPopup(el).addTo(tracksLayer);
                     });
                 });
             },
             render(points, tracks = []) {
-                this.layer.clearLayers();
+                const { map, layer, tracksLayer } = this.gt();
+                layer.clearLayers();
                 const markers = points.map(p => {
                     const m = L.marker([p.lat, p.lng], p.conflict ? { opacity: .75 } : {});
                     // Popup construído com nós DOM (textContent) — dados do terreno nunca viram HTML.
@@ -98,20 +100,21 @@
                     m.bindPopup(box);
                     return m;
                 });
-                this.layer.addLayers(markers);
+                layer.addLayers(markers);
                 // percursos depois dos pontos: um erro aqui nunca deixa o mapa sem os registos
                 try { this.renderTracks(tracks); } catch (e) { console.error('Percursos no mapa:', e); }
                 const bounds = L.latLngBounds([]);
-                if (markers.length) bounds.extend(this.layer.getBounds());
-                if (tracks.length) bounds.extend(this.tracksLayer.getBounds());
-                if (bounds.isValid()) this.map.fitBounds(bounds, { padding: [30, 30], maxZoom: 18 });
+                if (markers.length) bounds.extend(layer.getBounds());
+                if (tracks.length) bounds.extend(tracksLayer.getBounds());
+                if (bounds.isValid()) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 18 });
             },
             init() {
-                this.map = L.map(this.$refs.map).setView([32.80, -17.04], 12); // São Vicente (Madeira), enquanto não há pontos
-                L.tileLayer(@js(config('geotrack.map_tiles_url')), { maxZoom: 19, attribution: @js(config('geotrack.map_tiles_attribution')) }).addTo(this.map);
-                this.tracksLayer = L.featureGroup().addTo(this.map);
-                this.layer = L.markerClusterGroup({ maxClusterRadius: 50 });
-                this.map.addLayer(this.layer);
+                const map = L.map(this.$refs.map).setView([32.80, -17.04], 12); // São Vicente (Madeira), enquanto não há pontos
+                L.tileLayer(@js(config('geotrack.map_tiles_url')), { maxZoom: 19, attribution: @js(config('geotrack.map_tiles_attribution')) }).addTo(map);
+                const tracksLayer = L.featureGroup().addTo(map);
+                const layer = L.markerClusterGroup({ maxClusterRadius: 50 });
+                map.addLayer(layer);
+                this.$refs.map._gt = { map, layer, tracksLayer, arrows: [] };
                 this.render(@js($this->points()), @js($this->tracks()));
                 Livewire.on('map-data', ({ points, tracks }) => this.render(points, tracks));
             }
