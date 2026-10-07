@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Pages\ProjectMap;
 use App\Filament\Resources\Tracks\Pages\ViewTrack;
 use App\Models\Project;
+use App\Models\Record;
 use App\Models\Track;
 use App\Models\TrackPoint;
 use App\Models\User;
@@ -193,6 +194,39 @@ class MapExportTest extends TestCase
         $this->assertCount($track->stopSegments()->count(), $xml->xpath('//g:wpt'));
         $this->assertStringStartsWith('percurso-carlos-neto-', $file['name']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'track.exported']);
+    }
+
+    public function test_map_and_export_filter_by_date_range(): void
+    {
+        // a Ana trabalhou no dia 4 (o Carlos ficou no dia 2, a data dos dados de exemplo)
+        Record::where('user_id', $this->ana->id)->update(['client_created_at' => '2026-10-04 10:00:00+00']);
+        Track::where('user_id', $this->ana->id)->update([
+            'started_at' => '2026-10-03 22:30:00+00', 'ended_at' => '2026-10-03 23:30:00+00', // 23:30–00:30 em Lisboa
+        ]);
+        $this->actingAs($this->admin());
+
+        $page = Livewire::test(ProjectMap::class)->set('project', $this->sv->uuid)->set('showTracks', true);
+        $this->assertCount(3, $page->instance()->points());
+
+        $page->set('from', '2026-10-04')->set('to', '2026-10-04')->assertSee('em 04/10/2026');
+        $this->assertCount(1, $page->instance()->points());
+        $this->assertCount(1, $page->instance()->tracks()); // atravessa a meia-noite: conta no dia 4
+
+        $page->set('from', '2026-10-02')->set('to', '2026-10-02');
+        $this->assertCount(2, $page->instance()->points());
+        $this->assertCount(1, $page->instance()->tracks());
+
+        $page->set('from', '2026-10-05')->set('to', '');
+        $this->assertCount(0, $page->instance()->points());
+
+        $page->call('clearDates');
+        $this->assertCount(3, $page->instance()->points());
+
+        // a exportação leva o mesmo intervalo (e as datas trocadas também servem)
+        $file = app(MapExporter::class)->export($this->sv, 'geojson', from: '2026-10-04', to: '2026-10-03');
+        $this->files[] = $file['path'];
+        $this->assertSame([1, 1], [$file['records'], $file['tracks']]);
+        $this->assertStringContainsString('-20261003-a-20261004-', $file['name']);
     }
 
     public function test_panel_map_shows_tracks_and_downloads(): void

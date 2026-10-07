@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Tracks\TrackAnalyzer;
 use App\Support\FormAnswers;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use XMLWriter;
@@ -48,15 +49,21 @@ class MapExporter
         bool $includeTracks = true,
         bool $includeStops = true,
         ?User $by = null,
+        ?string $from = null,
+        ?string $to = null,
     ): array {
         if (! isset(self::FORMATS[$format])) {
             throw new \InvalidArgumentException("Formato desconhecido: {$format}");
         }
         @set_time_limit(0);
 
+        [$start, $end] = self::period($from, $to);
+
         $records = $project->records()
             ->whereNotNull('latitude')->whereNotNull('longitude')
             ->when($technician, fn ($q) => $q->where('user_id', $technician->id))
+            ->when($start, fn ($q) => $q->where('client_created_at', '>=', $start))
+            ->when($end, fn ($q) => $q->where('client_created_at', '<=', $end))
             ->with(['user:id,name', 'formVersion'])
             ->orderBy('client_created_at')
             ->get();
@@ -64,13 +71,15 @@ class MapExporter
         $tracks = $includeTracks
             ? $project->tracks()
                 ->when($technician, fn ($q) => $q->where('user_id', $technician->id))
+                ->when($start, fn ($q) => $q->where('ended_at', '>=', $start))
+                ->when($end, fn ($q) => $q->where('started_at', '<=', $end))
                 ->with(['user:id,name', 'segments'])
                 ->orderBy('started_at')
                 ->get()
             : collect();
 
         $path = tempnam(sys_get_temp_dir(), 'gtm');
-        $name = $this->fileName($project, $technician, $format);
+        $name = $this->fileName($project, $technician, $format, $from, $to);
 
         match ($format) {
             'gpx' => $this->gpx($path, $project, $records, $tracks, $includeStops),
@@ -84,6 +93,8 @@ class MapExporter
             'records' => $records->count(),
             'tracks' => $tracks->count(),
             'technician' => $technician?->id,
+            'from' => $from,
+            'to' => $to,
         ], user: $by);
 
         return ['path' => $path, 'name' => $name, 'records' => $records->count(), 'tracks' => $tracks->count()];
@@ -115,10 +126,33 @@ class MapExporter
         ];
     }
 
-    private function fileName(Project $project, ?User $technician, string $format): string
+    /**
+     * Intervalo de dias (AAAA-MM-DD, na hora de Lisboa) em instantes UTC; extremos vazios ou inválidos
+     * ficam em aberto. Um percurso entra se se cruzar com o intervalo (começou antes do fim e acabou depois do início).
+     *
+     * @return array{0: ?Carbon, 1: ?Carbon}
+     */
+    public static function period(?string $from, ?string $to): array
     {
+        $tz = config('geotrack.display_timezone');
+        $day = fn (?string $d) => $d && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? Carbon::parse($d, $tz) : null;
+        [$a, $b] = [$day($from), $day($to)];
+        if ($a && $b && $a->gt($b)) {
+            [$a, $b] = [$b, $a];
+        }
+
+        return [$a?->startOfDay()->utc(), $b?->endOfDay()->utc()];
+    }
+
+    private function fileName(Project $project, ?User $technician, string $format, ?string $from = null, ?string $to = null): string
+    {
+        [$start, $end] = self::period($from, $to);
+        $tz = config('geotrack.display_timezone');
+        $dates = collect([$start, $end])->filter()->map(fn ($d) => $d->copy()->timezone($tz)->format('Ymd'))->unique()->implode('-a-');
+
         return 'mapa-'.Str::slug(Str::ascii($project->name))
             .($technician ? '-'.Str::slug(Str::ascii($technician->name)) : '')
+            .($dates ? '-'.$dates : '')
             .'-'.now()->format('Ymd-Hi').'.'.$format;
     }
 

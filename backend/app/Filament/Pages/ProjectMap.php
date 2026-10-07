@@ -51,6 +51,13 @@ class ProjectMap extends Page
     #[Url(as: 'percursos')]
     public bool $showTracks = false;
 
+    /** Intervalo de dias (AAAA-MM-DD): registos criados e percursos que se cruzam com ele. */
+    #[Url(as: 'de')]
+    public string $from = '';
+
+    #[Url(as: 'ate')]
+    public string $to = '';
+
     /** Máximo de percursos desenhados e de pontos por linha no ecrã (a exportação leva todos os pontos). */
     public const MAX_TRACKS = 200;
 
@@ -67,6 +74,48 @@ class ProjectMap extends Page
         $this->dispatch('map-data', points: $this->points(), tracks: $this->tracks());
     }
 
+    public function clearDates(): void
+    {
+        $this->from = $this->to = '';
+        $this->updated();
+    }
+
+    /** Atalhos: hoje, ontem, últimos 7 dias, este mês. */
+    public function setPeriod(string $period): void
+    {
+        $today = now(config('geotrack.display_timezone'))->startOfDay();
+        [$from, $to] = match ($period) {
+            'ontem' => [$today->copy()->subDay(), $today->copy()->subDay()],
+            '7dias' => [$today->copy()->subDays(6), $today],
+            'mes' => [$today->copy()->startOfMonth(), $today],
+            default => [$today, $today],
+        };
+        $this->from = $from->toDateString();
+        $this->to = $to->toDateString();
+        $this->updated();
+    }
+
+    /** @return array{0: ?\Illuminate\Support\Carbon, 1: ?\Illuminate\Support\Carbon} */
+    private function period(): array
+    {
+        return MapExporter::period($this->from, $this->to);
+    }
+
+    public function periodLabel(): ?string
+    {
+        [$start, $end] = $this->period();
+        $tz = config('geotrack.display_timezone');
+        $fmt = fn ($d) => $d->copy()->timezone($tz)->format('d/m/Y');
+
+        return match (true) {
+            $start && $end && $fmt($start) === $fmt($end) => 'em '.$fmt($start),
+            $start && $end => 'de '.$fmt($start).' a '.$fmt($end),
+            (bool) $start => 'desde '.$fmt($start),
+            (bool) $end => 'até '.$fmt($end),
+            default => null,
+        };
+    }
+
     /** "Exportar mapa" (GPX/KML/KMZ/GeoJSON): exatamente o que o mapa mostra — projeto e técnico escolhidos. */
     protected function getHeaderActions(): array
     {
@@ -76,9 +125,10 @@ class ProjectMap extends Page
                 ->icon('heroicon-o-arrow-down-tray')
                 ->disabled(fn () => $this->currentProject() === null)
                 ->modalHeading(fn () => 'Exportar mapa — '.($this->currentProject()?->name ?? ''))
-                ->modalDescription(fn () => $this->technician
-                    ? 'Só os pontos e percursos do técnico selecionado.'
-                    : 'Todos os pontos com localização do projeto.')
+                ->modalDescription(fn () => ($this->technician
+                    ? 'Só os pontos e percursos do técnico selecionado'
+                    : 'Todos os pontos com localização do projeto')
+                    .($this->periodLabel() ? ', '.$this->periodLabel() : '').'.')
                 ->modalSubmitActionLabel('Descarregar')
                 ->fillForm(fn () => ['format' => 'kmz', 'tracks' => $this->showTracks, 'stops' => true])
                 ->schema([
@@ -104,6 +154,8 @@ class ProjectMap extends Page
                         includeTracks: (bool) ($data['tracks'] ?? false),
                         includeStops: (bool) ($data['stops'] ?? false),
                         by: auth()->user(),
+                        from: $this->from ?: null,
+                        to: $this->to ?: null,
                     );
 
                     Notification::make()->success()
@@ -151,10 +203,14 @@ class ProjectMap extends Page
             return [];
         }
 
+        [$start, $end] = $this->period();
+
         return $project->records()
             ->whereNotNull('latitude')
             ->with('user:id,uuid,name')
             ->when($this->technician, fn ($q) => $q->whereHas('user', fn ($u) => $u->where('uuid', $this->technician)))
+            ->when($start, fn ($q) => $q->where('client_created_at', '>=', $start))
+            ->when($end, fn ($q) => $q->where('client_created_at', '<=', $end))
             ->latest('client_created_at')
             ->limit(self::MAX_POINTS)
             ->get()
@@ -179,10 +235,13 @@ class ProjectMap extends Page
         }
 
         $tz = config('geotrack.display_timezone');
+        [$start, $end] = $this->period();
 
         return $project->tracks()
             ->with(['user:id,uuid,name', 'stopSegments', 'segments'])
             ->when($this->technician, fn ($q) => $q->whereHas('user', fn ($u) => $u->where('uuid', $this->technician)))
+            ->when($start, fn ($q) => $q->where('ended_at', '>=', $start))
+            ->when($end, fn ($q) => $q->where('started_at', '<=', $end))
             ->latest('started_at')
             ->limit(self::MAX_TRACKS)
             ->get()

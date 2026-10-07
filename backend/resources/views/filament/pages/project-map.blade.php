@@ -21,13 +21,34 @@
                 </x-filament::input.select>
             </x-filament::input.wrapper>
         </label>
+        <label style="display:flex;flex-direction:column;gap:.25rem">
+            <span style="font-size:.875rem;font-weight:500">De</span>
+            <x-filament::input.wrapper>
+                <x-filament::input type="date" wire:model.live="from" />
+            </x-filament::input.wrapper>
+        </label>
+        <label style="display:flex;flex-direction:column;gap:.25rem">
+            <span style="font-size:.875rem;font-weight:500">Até</span>
+            <x-filament::input.wrapper>
+                <x-filament::input type="date" wire:model.live="to" />
+            </x-filament::input.wrapper>
+        </label>
+        <div style="display:flex;flex-wrap:wrap;gap:.35rem;padding-bottom:.3rem">
+            <x-filament::button size="xs" color="gray" wire:click="setPeriod('hoje')">Hoje</x-filament::button>
+            <x-filament::button size="xs" color="gray" wire:click="setPeriod('ontem')">Ontem</x-filament::button>
+            <x-filament::button size="xs" color="gray" wire:click="setPeriod('7dias')">Últimos 7 dias</x-filament::button>
+            <x-filament::button size="xs" color="gray" wire:click="setPeriod('mes')">Este mês</x-filament::button>
+            @if ($from !== '' || $to !== '')
+                <x-filament::button size="xs" color="gray" icon="heroicon-m-x-mark" wire:click="clearDates">Todas as datas</x-filament::button>
+            @endif
+        </div>
         <label style="display:flex;align-items:center;gap:.5rem;padding-bottom:.55rem;cursor:pointer">
             <x-filament::input.checkbox wire:model.live="showTracks" />
             <span style="font-size:.875rem;font-weight:500">Mostrar percursos</span>
         </label>
         @php $count = count($this->points()); @endphp
         <span style="font-size:.875rem;opacity:.75;padding-bottom:.5rem">
-            {{ number_format($count, 0, ',', '.') }} registos com localização
+            {{ number_format($count, 0, ',', '.') }} registos com localização{{ $this->periodLabel() ? ' '.$this->periodLabel() : '' }}
             @if ($count >= \App\Filament\Pages\ProjectMap::MAX_POINTS)
                 (mostrados os {{ \App\Filament\Pages\ProjectMap::MAX_POINTS }} mais recentes — filtre por técnico)
             @endif
@@ -85,7 +106,7 @@
                 if (bounds.isValid()) this.map.fitBounds(bounds, { padding: [30, 30], maxZoom: 18 });
             },
             init() {
-                this.map = L.map(this.$refs.map).setView([16.88, -24.99], 12);
+                this.map = L.map(this.$refs.map).setView([32.80, -17.04], 12); // São Vicente (Madeira), enquanto não há pontos
                 L.tileLayer(@js(config('geotrack.map_tiles_url')), { maxZoom: 19, attribution: @js(config('geotrack.map_tiles_attribution')) }).addTo(this.map);
                 this.tracksLayer = L.featureGroup().addTo(this.map);
                 this.layer = L.markerClusterGroup({ maxClusterRadius: 50 });
