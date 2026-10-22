@@ -2,20 +2,27 @@
 
 namespace App\Services\Tracks;
 
+use App\Enums\FormKind;
 use App\Models\Project;
+use App\Models\ProjectFormVersion;
 use App\Models\Track;
+use App\Models\TrackEvent;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Forms\FormDataValidator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Recebe um percurso finalizado. Idempotente por uuid: reenviar (ex.: resposta perdida
  * em rede fraca) devolve o que já existe, sem duplicar pontos.
+ *
+ * Também guarda as respostas ao formulário do percurso e as pausas/descargas marcadas na app;
+ * as estatísticas do circuito deixam-nas de fora (TrackAnalyzer::analyzeWithEvents).
  */
 class TrackUploadService
 {
-    public function __construct(private TrackAnalyzer $analyzer) {}
+    public function __construct(private TrackAnalyzer $analyzer, private FormDataValidator $validator) {}
 
     /** @return array{uuid: string, status: string, reason?: string, message?: string, stats?: array} */
     public function store(User $user, array $data, ?string $deviceId): array
@@ -51,23 +58,22 @@ class TrackUploadService
             ->unique('t')
             ->values();
 
-        $result = $this->analyzer->analyze($points->all());
+        $endedAt = Carbon::parse($data['ended_at']);
+        $events = $this->events($data['events'] ?? [], $startedAt->getTimestamp(), $endedAt->getTimestamp());
+        $result = $this->analyzer->analyzeWithEvents($points->all(), $events);
+        [$form, $answers] = $this->answers($project, $data);
 
-        $track = DB::transaction(function () use ($user, $project, $data, $deviceId, $points, $result, $startedAt) {
+        $track = DB::transaction(function () use ($user, $project, $data, $deviceId, $points, $result, $startedAt, $endedAt, $events, $form, $answers) {
             $track = Track::create([
                 'uuid' => $data['uuid'],
                 'project_id' => $project->id,
                 'user_id' => $user->id,
                 'device_id' => $deviceId,
                 'started_at' => $startedAt,
-                'ended_at' => Carbon::parse($data['ended_at']),
-                'distance_m' => $result['distance_m'],
-                'duration_s' => $result['duration_s'],
-                'moving_s' => $result['moving_s'],
-                'stopped_s' => $result['stopped_s'],
-                'stops' => $result['stops'],
-                'avg_speed_kmh' => $result['avg_speed_kmh'],
-                'avg_moving_speed_kmh' => $result['avg_moving_speed_kmh'],
+                'ended_at' => $endedAt,
+                'form_version_id' => $form?->id,
+                'form_data' => $answers,
+                ...$this->columns($result),
                 'points_count' => $points->count(),
                 'min_lat' => $points->min('lat'),
                 'min_lng' => $points->min('lng'),
@@ -85,6 +91,18 @@ class TrackUploadService
                     'altitude' => $p['alt'],
                     'speed' => $p['speed'],
                 ])->all());
+            }
+
+            foreach ($events as $e) {
+                $track->events()->create([
+                    'type' => $e['type'],
+                    'started_at' => Carbon::createFromTimestamp($e['start']),
+                    'ended_at' => Carbon::createFromTimestamp($e['end']),
+                    'latitude' => $e['lat'],
+                    'longitude' => $e['lng'],
+                    'end_latitude' => $e['end_lat'],
+                    'end_longitude' => $e['end_lng'],
+                ]);
             }
 
             $this->writeSegments($track, $result['segments']);
@@ -111,13 +129,12 @@ class TrackUploadService
             'lng' => (float) $p->longitude,
             'acc' => $p->accuracy !== null ? (float) $p->accuracy : null,
         ])->all();
-        $result = $this->analyzer->analyze($points);
+        $events = $track->events()->get()->map(fn (TrackEvent $e) => $e->toAnalyzer())->all();
+        $result = $this->analyzer->analyzeWithEvents($points, $events);
 
         $before = $this->stats($track);
         DB::transaction(function () use ($track, $result) {
-            $track->update(collect($result)->only([
-                'distance_m', 'duration_s', 'moving_s', 'stopped_s', 'stops', 'avg_speed_kmh', 'avg_moving_speed_kmh',
-            ])->all());
+            $track->update($this->columns($result));
             $track->segments()->delete();
             $this->writeSegments($track, $result['segments']);
         });
@@ -151,6 +168,75 @@ class TrackUploadService
             'stops' => $t->stops,
             'avg_speed_kmh' => $t->avg_speed_kmh,
             'avg_moving_speed_kmh' => $t->avg_moving_speed_kmh,
+            'pauses' => $t->pauses,
+            'pause_s' => $t->pause_s,
+            'unloads' => $t->unloads,
+            'unload_s' => $t->unload_s,
+            'unload_distance_m' => $t->unload_distance_m,
         ];
+    }
+
+    /** Colunas de tracks a partir do resultado do TrackAnalyzer. */
+    private function columns(array $result): array
+    {
+        return collect($result)->only([
+            'distance_m', 'duration_s', 'moving_s', 'stopped_s', 'stops', 'avg_speed_kmh', 'avg_moving_speed_kmh',
+            'pauses', 'pause_s', 'unloads', 'unload_s', 'unload_distance_m',
+        ])->all();
+    }
+
+    /**
+     * Pausas e descargas recebidas da app, limpas: dentro do percurso, por ordem, sem sobreposições
+     * (uma pausa esquecida aberta fecha no fim do percurso; a app já o faz, isto é a rede de segurança).
+     *
+     * @return list<array{type: string, start: int, end: int, lat: ?float, lng: ?float, end_lat: ?float, end_lng: ?float}>
+     */
+    private function events(array $raw, int $trackStart, int $trackEnd): array
+    {
+        $out = [];
+        $last = $trackStart;
+        $num = fn ($v) => is_numeric($v) ? (float) $v : null;
+        foreach (collect($raw)->sortBy(fn ($e) => Carbon::parse($e['started_at'])->getTimestamp()) as $e) {
+            if (! in_array($e['type'] ?? null, TrackEvent::TYPES, true)) {
+                continue;
+            }
+            $start = max(Carbon::parse($e['started_at'])->getTimestamp(), $last, $trackStart);
+            $end = min(isset($e['ended_at']) ? Carbon::parse($e['ended_at'])->getTimestamp() : $trackEnd, $trackEnd);
+            if ($end <= $start) {
+                continue;
+            }
+            $out[] = [
+                'type' => $e['type'], 'start' => $start, 'end' => $end,
+                'lat' => $num($e['lat'] ?? null), 'lng' => $num($e['lng'] ?? null),
+                'end_lat' => $num($e['end_lat'] ?? null), 'end_lng' => $num($e['end_lng'] ?? null),
+            ];
+            $last = $end;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Respostas ao formulário do percurso, validadas com a versão com que foram preenchidas.
+     * Nunca se recusa um percurso por causa do formulário (o GPS perdia-se): se algo não validar,
+     * guarda-se o que veio, tal como veio.
+     *
+     * @return array{0: ?ProjectFormVersion, 1: ?array}
+     */
+    private function answers(Project $project, array $data): array
+    {
+        if (! isset($data['form_data']) || ! is_array($data['form_data'])) {
+            return [null, null];
+        }
+        $form = isset($data['form_version'])
+            ? $project->formVersionsOf(FormKind::Track)->where('version', (int) $data['form_version'])->first()
+            : null;
+        $form ??= $project->currentTrackFormVersion;
+        if (! $form) {
+            return [null, $data['form_data']];
+        }
+        $result = $this->validator->validate($form, $data['form_data'], requireComplete: true);
+
+        return [$form, $result['errors'] ? $data['form_data'] : $result['data']];
     }
 }

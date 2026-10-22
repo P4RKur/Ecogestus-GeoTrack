@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\FormKind;
 use App\Enums\ProjectStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -41,6 +42,7 @@ class Project extends Model
             'end_date' => 'date',
             'archived_at' => 'datetime',
             'form_unlocked_at' => 'datetime',
+            'track_form_unlocked_at' => 'datetime',
             'status' => ProjectStatus::class,
             'settings' => 'array',
         ];
@@ -59,19 +61,53 @@ class Project extends Model
             ->withTimestamps();
     }
 
+    // Formulário do registo (formFields/formVersions/currentFormVersion) e do percurso (track*).
+    // Ao criar perguntas ou versões por estas relações, indique sempre 'form' (a coluna vale 'record' por omissão).
+
     public function formFields(): HasMany
     {
-        return $this->hasMany(ProjectFormField::class)->orderBy('order');
+        return $this->formFieldsOf(FormKind::Record);
+    }
+
+    public function trackFormFields(): HasMany
+    {
+        return $this->formFieldsOf(FormKind::Track);
+    }
+
+    public function formFieldsOf(FormKind $kind): HasMany
+    {
+        return $this->hasMany(ProjectFormField::class)->where('form', $kind->value)->orderBy('order');
     }
 
     public function formVersions(): HasMany
     {
-        return $this->hasMany(ProjectFormVersion::class);
+        return $this->formVersionsOf(FormKind::Record);
+    }
+
+    public function formVersionsOf(FormKind $kind): HasMany
+    {
+        return $this->hasMany(ProjectFormVersion::class)->where('form', $kind->value);
     }
 
     public function currentFormVersion(): BelongsTo
     {
         return $this->belongsTo(ProjectFormVersion::class, 'current_form_version_id');
+    }
+
+    public function currentTrackFormVersion(): BelongsTo
+    {
+        return $this->belongsTo(ProjectFormVersion::class, 'current_track_form_version_id');
+    }
+
+    public function currentFormVersionOf(FormKind $kind): ?ProjectFormVersion
+    {
+        return $kind === FormKind::Record ? $this->currentFormVersion : $this->currentTrackFormVersion;
+    }
+
+    /** O projeto pede um formulário ao iniciar um percurso (versão publicada com pelo menos uma pergunta)? */
+    public function hasTrackForm(): bool
+    {
+        return ($this->currentTrackFormVersion?->fields() ?? []) !== [];
     }
 
     public function records(): HasMany

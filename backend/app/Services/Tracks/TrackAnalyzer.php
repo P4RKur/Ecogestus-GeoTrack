@@ -34,6 +34,66 @@ class TrackAnalyzer
     public const SMOOTH_MIN_ACCURACY_M = 3.0;
 
     /**
+     * Percurso com pausas e descargas marcadas pelo técnico (docs/PERCURSOS.md §Pausas e descargas).
+     *
+     * O circuito são os pontos fora dos eventos, analisados troço a troço (entre eventos) com analyze();
+     * os eventos entram nos segmentos com o estado "pause" ou "unload". Pausa: sem pontos, o tempo não
+     * conta. Descarga: os pontos lá dentro medem a distância da descarga, fora das contas do circuito.
+     * Sem eventos, o resultado é igual ao de analyze().
+     *
+     * @param  list<array{t: int, lat: float, lng: float, acc?: float|null}>  $points
+     * @param  list<array{type: string, start: int, end: int, lat?: float|null, lng?: float|null}>  $events
+     */
+    public function analyzeWithEvents(array $points, array $events): array
+    {
+        usort($events, fn ($a, $b) => $a['start'] <=> $b['start']);
+        $extra = ['pauses' => 0, 'pause_s' => 0, 'unloads' => 0, 'unload_s' => 0, 'unload_distance_m' => 0.0];
+
+        if ($events === []) {
+            return $this->analyze($points) + $extra;
+        }
+
+        $segments = [];
+        $used = 0;
+        $after = PHP_INT_MIN; // o troço seguinte começa depois do fim do último evento
+        foreach ($events as $e) {
+            $piece = $this->analyze(array_values(array_filter($points, fn ($x) => $x['t'] > $after && $x['t'] < $e['start'])));
+            array_push($segments, ...$piece['segments']);
+            $used += $piece['points_used'];
+
+            $distance = 0.0;
+            if ($e['type'] === 'unload') {
+                $distance = $this->analyze(array_values(array_filter($points, fn ($x) => $x['t'] >= $e['start'] && $x['t'] <= $e['end'])))['distance_m'];
+                $extra['unloads']++;
+                $extra['unload_s'] += $e['end'] - $e['start'];
+                $extra['unload_distance_m'] += $distance;
+            } else {
+                $extra['pauses']++;
+                $extra['pause_s'] += $e['end'] - $e['start'];
+            }
+
+            $segments[] = [
+                'state' => $e['type'],
+                'start' => $e['start'],
+                'end' => $e['end'],
+                'duration_s' => $e['end'] - $e['start'],
+                'distance_m' => round($distance, 1),
+                'lat' => isset($e['lat']) ? round((float) $e['lat'], 7) : null,
+                'lng' => isset($e['lng']) ? round((float) $e['lng'], 7) : null,
+            ];
+            $after = max($after, $e['end']);
+        }
+
+        $piece = $this->analyze(array_values(array_filter($points, fn ($x) => $x['t'] > $after)));
+        array_push($segments, ...$piece['segments']);
+        $used += $piece['points_used'];
+
+        $extra['unload_distance_m'] = round($extra['unload_distance_m'], 1);
+
+        return $this->totals($segments, $used) + $extra;
+    }
+
+    /**
      * @param  list<array{t: int, lat: float, lng: float, acc?: float|null}>  $points  t em segundos (epoch)
      * @return array{distance_m: float, duration_s: int, moving_s: int, stopped_s: int, stops: int,
      *               avg_speed_kmh: float, avg_moving_speed_kmh: float, points_used: int,
@@ -197,7 +257,9 @@ class TrackAnalyzer
     {
         $moving = array_sum(array_map(fn ($s) => $s['state'] === 'moving' ? $s['duration_s'] : 0, $segments));
         $stopped = array_sum(array_map(fn ($s) => $s['state'] === 'stopped' ? $s['duration_s'] : 0, $segments));
-        $distance = round(array_sum(array_column($segments, 'distance_m')), 1);
+        // só o circuito: a distância das descargas é contada à parte (analyzeWithEvents)
+        $circuit = array_filter($segments, fn ($s) => $s['state'] === 'moving' || $s['state'] === 'stopped');
+        $distance = round(array_sum(array_column($circuit, 'distance_m')), 1);
         $duration = $moving + $stopped;
 
         return [

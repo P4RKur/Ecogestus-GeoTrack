@@ -30,17 +30,19 @@ class PullService
             ->visibleTo($user)
             ->notArchived()
             ->where('status', '!=', 'draft')
-            ->with('currentFormVersion')
+            ->with(['currentFormVersion', 'currentTrackFormVersion'])
             ->withCount(['records' => fn ($q) => $q->where('user_id', $user->id)])
             ->get();
 
         $roles = $user->projects()->pluck('project_users.role', 'projects.id');
 
-        $forms = $projects->pluck('currentFormVersion')->filter()
+        // formulários do registo e do percurso que o dispositivo ainda não tem
+        $forms = $projects->pluck('currentFormVersion')->merge($projects->pluck('currentTrackFormVersion'))->filter()
             ->reject(fn (ProjectFormVersion $f) => in_array($f->uuid, $knownForms, true))
             ->map(fn (ProjectFormVersion $f) => [
                 'uuid' => $f->uuid,
                 'project_uuid' => $projects->firstWhere('id', $f->project_id)->uuid,
+                'form' => $f->form->value,
                 'version' => $f->version,
                 'schema' => $f->schema,
             ])->values();

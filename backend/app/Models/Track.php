@@ -14,8 +14,9 @@ class Track extends Model
     use HasUuids;
 
     protected $fillable = [
-        'uuid', 'project_id', 'user_id', 'device_id', 'started_at', 'ended_at',
+        'uuid', 'project_id', 'user_id', 'device_id', 'started_at', 'ended_at', 'form_version_id', 'form_data',
         'distance_m', 'duration_s', 'moving_s', 'stopped_s', 'stops', 'avg_speed_kmh', 'avg_moving_speed_kmh',
+        'pauses', 'pause_s', 'unloads', 'unload_s', 'unload_distance_m',
         'points_count', 'min_lat', 'min_lng', 'max_lat', 'max_lng',
     ];
 
@@ -24,7 +25,9 @@ class Track extends Model
         return [
             'started_at' => 'datetime',
             'ended_at' => 'datetime',
+            'form_data' => 'array',
             'distance_m' => 'float',
+            'unload_distance_m' => 'float',
             'avg_speed_kmh' => 'float',
             'avg_moving_speed_kmh' => 'float',
             'min_lat' => 'float',
@@ -47,6 +50,17 @@ class Track extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function formVersion(): BelongsTo
+    {
+        return $this->belongsTo(ProjectFormVersion::class, 'form_version_id');
+    }
+
+    /** Pausas e descargas, por ordem. */
+    public function events(): HasMany
+    {
+        return $this->hasMany(TrackEvent::class)->orderBy('started_at');
     }
 
     public function points(): HasMany

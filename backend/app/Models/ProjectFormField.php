@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\FieldType;
+use App\Enums\FormKind;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -10,13 +11,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ProjectFormField extends Model
 {
     protected $fillable = [
-        'project_id', 'section_key', 'section_label', 'field_key', 'label', 'type',
+        'project_id', 'form', 'section_key', 'section_label', 'field_key', 'label', 'type',
         'required', 'options', 'config', 'conditional_logic', 'help_text', 'order', 'active',
     ];
 
     protected function casts(): array
     {
         return [
+            'form' => FormKind::class,
             'type' => FieldType::class,
             'required' => 'boolean',
             'options' => 'array',

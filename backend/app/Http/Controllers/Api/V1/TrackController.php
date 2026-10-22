@@ -25,6 +25,17 @@ class TrackController extends Controller
             'points.*.acc' => ['nullable', 'numeric', 'min:0'],
             'points.*.alt' => ['nullable', 'numeric'],
             'points.*.speed' => ['nullable', 'numeric'],
+            // formulário do percurso (se o projeto o tiver) e pausas/descargas marcadas na app
+            'form_version' => ['nullable', 'integer'],
+            'form_data' => ['nullable', 'array'],
+            'events' => ['nullable', 'array', 'max:500'],
+            'events.*.type' => ['required', 'in:pause,unload'],
+            'events.*.started_at' => ['required', 'date'],
+            'events.*.ended_at' => ['nullable', 'date'],
+            'events.*.lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'events.*.lng' => ['nullable', 'numeric', 'between:-180,180'],
+            'events.*.end_lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'events.*.end_lng' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
         $result = $service->store($request->user(), $data, $data['device_id'] ?? null);

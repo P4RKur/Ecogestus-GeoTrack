@@ -35,6 +35,8 @@ class ProjectResource extends JsonResource
             'open_for_collection' => $this->isOpenForCollection(),
             'settings' => array_merge(Project::DEFAULT_SETTINGS, $this->settings ?? []),
             'form_version_uuid' => $this->currentFormVersion?->uuid,
+            // formulário pedido ao iniciar um percurso (null = sem formulário: o percurso começa logo)
+            'track_form_version_uuid' => $this->hasTrackForm() ? $this->currentTrackFormVersion?->uuid : null,
             'my_role' => $this->role,
             'my_records_count' => $this->whenCounted('records'),
         ];

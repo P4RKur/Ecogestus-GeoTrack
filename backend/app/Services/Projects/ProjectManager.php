@@ -3,6 +3,7 @@
 namespace App\Services\Projects;
 
 use App\Enums\FieldType;
+use App\Enums\FormKind;
 use App\Enums\ProjectRole;
 use App\Enums\ProjectStatus;
 use App\Exceptions\ProjectRuleException;
@@ -20,6 +21,10 @@ use Illuminate\Support\Str;
  * Ciclo de vida dos projetos e regras do formulário (docs/FORMULARIOS.md):
  * rascunho → ativo (formulário v1 publicado e bloqueado) → em pausa / concluído → arquivado.
  * Depois de ativo, só o responsável (owner) pode desbloquear e publicar nova versão, com motivo.
+ *
+ * O projeto tem dois formulários com as mesmas regras (FormKind): o do registo (obrigatório) e o do
+ * percurso (opcional). O do percurso pode ainda ser criado depois de o projeto estar ativo: enquanto
+ * não tiver nenhuma versão publicada, o responsável edita-o e publica-o sem ter de o desbloquear.
  */
 class ProjectManager
 {
@@ -30,10 +35,18 @@ class ProjectManager
     /**
      * @param  string  $formSource  chave de FormTemplates, ou 'copy'
      * @param  int[]  $technicianIds
+     * @param  string  $trackFormSource  chave de FormTemplates::trackOptions(), ou 'copy'
      */
-    public function create(array $data, User $by, string $formSource = 'blank', ?Project $copyFrom = null, array $technicianIds = []): Project
-    {
-        return DB::transaction(function () use ($data, $by, $formSource, $copyFrom, $technicianIds) {
+    public function create(
+        array $data,
+        User $by,
+        string $formSource = 'blank',
+        ?Project $copyFrom = null,
+        array $technicianIds = [],
+        string $trackFormSource = 'none',
+        ?Project $trackCopyFrom = null,
+    ): Project {
+        return DB::transaction(function () use ($data, $by, $formSource, $copyFrom, $technicianIds, $trackFormSource, $trackCopyFrom) {
             $project = Project::create($data + [
                 'status' => ProjectStatus::Draft,
                 'settings' => Project::DEFAULT_SETTINGS,
@@ -41,15 +54,23 @@ class ProjectManager
             $project->forceFill(['created_by' => $by->id, 'owner_id' => $by->id])->save();
 
             $fields = $formSource === 'copy' && $copyFrom
-                ? $this->fieldsOf($copyFrom)
+                ? $this->fieldsOf($copyFrom, FormKind::Record)
                 : FormTemplates::fields($formSource);
-            $project->formFields()->createMany($fields);
+            $project->formFields()->createMany(array_map(fn ($f) => ['form' => FormKind::Record] + $f, $fields));
+
+            $trackFields = $trackFormSource === 'copy' && $trackCopyFrom
+                ? $this->fieldsOf($trackCopyFrom, FormKind::Track)
+                : FormTemplates::trackFields($trackFormSource);
+            $project->trackFormFields()->createMany(array_map(fn ($f) => ['form' => FormKind::Track] + $f, $trackFields));
 
             $project->members()->attach(
                 collect($technicianIds)->mapWithKeys(fn ($id) => [$id => ['role' => ProjectRole::Technician->value]])->all()
             );
 
-            AuditLogger::log('project.created', $project, changes: ['form_source' => $formSource], user: $by);
+            AuditLogger::log('project.created', $project, changes: [
+                'form_source' => $formSource,
+                'track_form_source' => $trackFormSource,
+            ], user: $by);
 
             return $project;
         });
@@ -65,7 +86,7 @@ class ProjectManager
             'municipality' => $source->municipality,
             'location' => $source->location,
             'code_prefix' => $source->code_prefix,
-        ], $by, 'copy', $source);
+        ], $by, 'copy', $source, trackFormSource: 'copy', trackCopyFrom: $source);
 
         $copy->forceFill(['settings' => $source->settings, 'duplicated_from_id' => $source->id])->save();
         AuditLogger::log('project.duplicated', $copy, changes: ['from' => $source->uuid], user: $by);
@@ -73,10 +94,11 @@ class ProjectManager
         return $copy;
     }
 
-    /** Campos de um projeto prontos para recriar noutro (sem ids). */
-    private function fieldsOf(Project $project): array
+    /** Campos de um formulário de um projeto prontos para recriar noutro (sem ids). */
+    private function fieldsOf(Project $project, FormKind $kind): array
     {
-        return $project->formFields()->get()->map(fn (ProjectFormField $f) => [
+        return $project->formFieldsOf($kind)->get()->map(fn (ProjectFormField $f) => [
+            'form' => $kind,
             'section_key' => $f->section_key,
             'section_label' => $f->section_label,
             'field_key' => $f->field_key,
@@ -105,11 +127,16 @@ class ProjectManager
         }
 
         DB::transaction(function () use ($project, $by) {
-            $first = $project->current_form_version_id === null;
-            if ($first) {
-                $version = $this->publisher->publish($project, $by);
-                unset($this->publishedKeys[$project->id]);
-                AuditLogger::log('form.version_published', $project, changes: ['version' => $version->version], user: $by);
+            foreach (FormKind::cases() as $kind) {
+                // o formulário do percurso é opcional: só se publica se tiver perguntas
+                $empty = ! $project->formFieldsOf($kind)->where('active', true)->exists();
+                if ($project->{$kind->currentColumn()} !== null || ($kind === FormKind::Track && $empty)) {
+                    continue;
+                }
+                $version = $this->publisher->publish($project, $by, $kind);
+                $project->refresh();
+                $this->forgetPublished($project, $kind);
+                AuditLogger::log('form.version_published', $project, changes: ['form' => $kind->value, 'version' => $version->version], user: $by);
             }
             $project->forceFill(['status' => ProjectStatus::Active])->save();
             AuditLogger::log('project.activated', $project, user: $by);
@@ -127,13 +154,13 @@ class ProjectManager
             throw new ProjectRuleException('Um projeto ativado não pode voltar a rascunho.');
         }
 
-        $project->forceFill(['status' => $status, 'form_unlocked_at' => null])->save();
+        $project->forceFill(['status' => $status, 'form_unlocked_at' => null, 'track_form_unlocked_at' => null])->save();
         AuditLogger::log('project.status_changed', $project, changes: ['status' => $status->value], user: $by);
     }
 
     public function archive(Project $project, User $by): void
     {
-        $project->forceFill(['archived_at' => now(), 'form_unlocked_at' => null])->save();
+        $project->forceFill(['archived_at' => now(), 'form_unlocked_at' => null, 'track_form_unlocked_at' => null])->save();
         AuditLogger::log('project.archived', $project, user: $by);
     }
 
@@ -161,69 +188,101 @@ class ProjectManager
         return $project->owner_id === $user->id;
     }
 
+    /** Formulário do percurso ainda sem nenhuma versão num projeto já ativado (pode ser criado agora). */
+    public function isNewTrackForm(Project $project, FormKind $kind): bool
+    {
+        return $kind === FormKind::Track
+            && in_array($project->status, [ProjectStatus::Active, ProjectStatus::Paused], true)
+            && ! $project->isArchived()
+            && $project->current_track_form_version_id === null;
+    }
+
+    private function isUnlocked(Project $project, FormKind $kind): bool
+    {
+        return $project->{$kind->unlockedColumn()} !== null || $this->isNewTrackForm($project, $kind);
+    }
+
     /** Pode editar as perguntas agora? */
-    public function canEditForm(Project $project, User $user): bool
+    public function canEditForm(Project $project, User $user, FormKind $kind = FormKind::Record): bool
     {
         if (! $user->isAdmin() || $project->isArchived()) {
             return false;
         }
 
         return $project->status === ProjectStatus::Draft
-            || ($project->form_unlocked_at !== null && $this->isOwner($project, $user));
+            || ($this->isUnlocked($project, $kind) && $this->isOwner($project, $user));
     }
 
-    public function formLockReason(Project $project, User $user): ?string
+    public function formLockReason(Project $project, User $user, FormKind $kind = FormKind::Record): ?string
     {
-        if ($this->canEditForm($project, $user)) {
+        if ($this->canEditForm($project, $user, $kind)) {
             return null;
         }
+        $Noun = ucfirst($kind->noun());
         if ($project->isArchived() || $project->status === ProjectStatus::Completed) {
-            return 'Projeto concluído ou arquivado: o formulário não pode ser alterado.';
+            return "Projeto concluído ou arquivado: {$kind->noun()} não pode ser alterado.";
         }
         if (! $this->isOwner($project, $user)) {
-            return 'Formulário bloqueado. Só o responsável pelo projeto ('.($project->owner?->name ?? '—').') pode abrir uma exceção.';
+            return "{$Noun} está bloqueado. Só o responsável pelo projeto (".($project->owner?->name ?? '—').') pode abrir uma exceção.';
         }
 
-        return 'Formulário bloqueado. Use "Desbloquear formulário" para publicar uma nova versão.';
+        return $kind === FormKind::Track
+            ? "{$Noun} está bloqueado. Use \"Desbloquear formulário do percurso\" para publicar uma nova versão."
+            : 'Formulário bloqueado. Use "Desbloquear formulário" para publicar uma nova versão.';
     }
 
-    public function canUnlockForm(Project $project, User $user): bool
+    public function canUnlockForm(Project $project, User $user, FormKind $kind = FormKind::Record): bool
     {
         return $this->isOwner($project, $user)
-            && $project->form_unlocked_at === null
+            && $project->{$kind->unlockedColumn()} === null
+            && $project->{$kind->currentColumn()} !== null
             && in_array($project->status, [ProjectStatus::Active, ProjectStatus::Paused], true)
             && ! $project->isArchived();
     }
 
-    public function unlockForm(Project $project, User $by): void
+    public function unlockForm(Project $project, User $by, FormKind $kind = FormKind::Record): void
     {
-        if (! $this->canUnlockForm($project, $by)) {
-            throw new ProjectRuleException('Só o responsável pelo projeto pode desbloquear o formulário de um projeto ativo.');
+        if (! $this->canUnlockForm($project, $by, $kind)) {
+            throw new ProjectRuleException("Só o responsável pelo projeto pode desbloquear {$kind->noun()} de um projeto ativo.");
         }
 
-        $project->forceFill(['form_unlocked_at' => now()])->save();
-        AuditLogger::log('form.unlocked', $project, user: $by);
+        $project->forceFill([$kind->unlockedColumn() => now()])->save();
+        AuditLogger::log('form.unlocked', $project, changes: ['form' => $kind->value], user: $by);
+    }
+
+    /** Há alterações à espera de "Publicar"? (desbloqueado, ou formulário do percurso novo com perguntas) */
+    public function canPublish(Project $project, User $user, FormKind $kind = FormKind::Record): bool
+    {
+        if (! $this->isOwner($project, $user) || $project->isArchived() || $project->status === ProjectStatus::Draft) {
+            return false;
+        }
+        if ($this->isNewTrackForm($project, $kind)) {
+            return $project->trackFormFields()->where('active', true)->exists();
+        }
+
+        return $project->{$kind->unlockedColumn()} !== null;
     }
 
     /** Publica as alterações como nova versão e volta a bloquear. */
-    public function publishNewVersion(Project $project, User $by, string $reason): void
+    public function publishNewVersion(Project $project, User $by, string $reason, FormKind $kind = FormKind::Record): void
     {
-        if ($project->form_unlocked_at === null || ! $this->isOwner($project, $by)) {
-            throw new ProjectRuleException('O formulário não está desbloqueado para publicação.');
+        if (! $this->canPublish($project, $by, $kind)) {
+            throw new ProjectRuleException(ucfirst($kind->noun()).' não está desbloqueado para publicação.');
         }
         if (trim($reason) === '') {
             throw new ProjectRuleException('Indique o motivo da alteração.');
         }
 
-        DB::transaction(function () use ($project, $by, $reason) {
-            $before = $project->currentFormVersion?->fields() ?? [];
-            $version = $this->publisher->publish($project, $by);
-            unset($this->publishedKeys[$project->id]);
+        DB::transaction(function () use ($project, $by, $reason, $kind) {
+            $before = $project->currentFormVersionOf($kind)?->fields() ?? [];
+            $version = $this->publisher->publish($project, $by, $kind);
+            $this->forgetPublished($project, $kind);
             $after = $version->fields();
 
-            $project->forceFill(['form_unlocked_at' => null])->save();
+            $project->forceFill([$kind->unlockedColumn() => null])->save();
 
             AuditLogger::log('form.version_published', $project, changes: [
+                'form' => $kind->value,
                 'version' => $version->version,
                 'reason' => $reason,
                 'added' => array_values(array_diff(array_keys($after), array_keys($before))),
@@ -239,18 +298,24 @@ class ProjectManager
     /** A pergunta já foi publicada (pode ter respostas)? Então o tipo e a chave ficam fixos. */
     public function isFieldPublished(ProjectFormField $field): bool
     {
-        return in_array($field->field_key, $this->publishedKeys($field->project_id), true);
+        return in_array($field->field_key, $this->publishedKeys($field->project_id, $field->form ?? FormKind::Record), true);
     }
 
-    /** @var array<int, list<string>> chaves publicadas por projeto (cache do pedido: o editor pergunta por cada linha) */
+    /** @var array<string, list<string>> chaves publicadas por projeto e formulário (cache do pedido: o editor pergunta por cada linha) */
     private array $publishedKeys = [];
 
     /** @return list<string> */
-    private function publishedKeys(int $projectId): array
+    private function publishedKeys(int $projectId, FormKind $kind): array
     {
-        return $this->publishedKeys[$projectId] ??= ProjectFormVersion::where('project_id', $projectId)->get()
+        return $this->publishedKeys["{$projectId}:{$kind->value}"] ??= ProjectFormVersion::where('project_id', $projectId)
+            ->where('form', $kind->value)->get()
             ->flatMap(fn (ProjectFormVersion $v) => array_keys($v->fields()))
             ->unique()->values()->all();
+    }
+
+    private function forgetPublished(Project $project, FormKind $kind): void
+    {
+        unset($this->publishedKeys["{$project->id}:{$kind->value}"]);
     }
 
     /** Aplica as regras de "alterações permitidas depois de ativar" (FORMULARIOS.md §2). */
@@ -283,13 +348,13 @@ class ProjectManager
         }
     }
 
-    /** Chave interna a partir do texto da pergunta, única no projeto. */
-    public function makeFieldKey(Project $project, string $label): string
+    /** Chave interna a partir do texto da pergunta, única no formulário. */
+    public function makeFieldKey(Project $project, string $label, FormKind $kind = FormKind::Record): string
     {
         $base = Str::of(Str::ascii($label))->lower()->replaceMatches('/[^a-z0-9]+/', '_')->trim('_')->limit(48, '')->value() ?: 'pergunta';
         $key = $base;
         $i = 2;
-        while ($project->formFields()->where('field_key', $key)->exists()) {
+        while ($project->formFieldsOf($kind)->where('field_key', $key)->exists()) {
             $key = "{$base}_{$i}";
             $i++;
         }

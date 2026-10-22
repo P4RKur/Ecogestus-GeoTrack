@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\FormKind;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,11 +14,12 @@ class ProjectFormVersion extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['project_id', 'version', 'schema', 'published_by', 'published_at'];
+    protected $fillable = ['project_id', 'form', 'version', 'schema', 'published_by', 'published_at'];
 
     protected function casts(): array
     {
         return [
+            'form' => FormKind::class,
             'schema' => 'array',
             'published_at' => 'datetime',
         ];
