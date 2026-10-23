@@ -5,6 +5,8 @@
     $line = $track->points()->where(fn ($q) => $q->whereNull('accuracy')->orWhere('accuracy', '<=', \App\Services\Tracks\TrackAnalyzer::MAX_ACCURACY_M))
         ->get(['latitude', 'longitude'])->map(fn ($p) => [$p->latitude, $p->longitude])->all();
     $runs = $track->movingRuns();
+    // circuito (partido nas pausas e descargas), trajetos de descarga e pausas
+    $parts = $track->routeParts();
     $stops = $track->stopSegments()->get()->map(fn ($s) => [
         'lat' => $s->latitude, 'lng' => $s->longitude,
         'label' => 'Parado '.$s->started_at->timezone($tz)->format('H:i').'–'.$s->ended_at->timezone($tz)->format('H:i')
@@ -26,7 +28,11 @@
                 const runs = @js($runs);
                 const map = L.map(this.$refs.map, { scrollWheelZoom: false });
                 L.tileLayer(@js(config('geotrack.map_tiles_url')), { maxZoom: 19, attribution: @js(config('geotrack.map_tiles_attribution')) }).addTo(map);
-                const route = L.polyline(line, { color: '#1B6B4A', weight: 5, opacity: .9 }).addTo(map);
+                const parts = @js($parts);
+                // linha completa (invisível) só para o enquadramento; desenha-se o circuito por troços
+                const route = L.polyline(line, { opacity: 0, interactive: false }).addTo(map);
+                L.polyline(parts.circuit.length ? parts.circuit : [line], { color: '#1B6B4A', weight: 5, opacity: .9 }).addTo(map);
+                try { if (window.GeoTrackEnds) GeoTrackEnds.addEvents(map, parts); } catch (e) { console.warn('Pausas/descargas:', e); }
                 stops.forEach(s => {
                     const el = document.createElement('span'); el.textContent = s.label;
                     L.circleMarker([s.lat, s.lng], { radius: 8, color: '#FFFFFF', weight: 2, fillColor: '#C8741E', fillOpacity: 1 })
@@ -61,6 +67,12 @@
             <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('end') : ''"></span> fim &nbsp;
             <span style="color:#C8741E">●</span> paragem (toque para ver a hora e a duração) &nbsp;
             <span style="display:inline-block;transform:translateY(1px)">&#10148;</span> sentido do percurso (a cada 50 m)
+            @if ($parts['pauses'])
+                &nbsp; <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('pause') : ''"></span> pausa
+            @endif
+            @if ($parts['unloads'])
+                &nbsp; <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('unload') : ''"></span> trajeto da descarga
+            @endif
         </p>
     </div>
 @endif

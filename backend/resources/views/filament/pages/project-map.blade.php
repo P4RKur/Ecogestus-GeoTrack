@@ -71,7 +71,8 @@
                     const title = document.createElement('div'); title.textContent = t.label; label.appendChild(title);
                     const a = document.createElement('a'); a.href = t.url; a.textContent = 'Abrir percurso →'; a.style.fontWeight = '600';
                     label.appendChild(a);
-                    L.polyline(t.line, { color: '#1B6B4A', weight: 4, opacity: .8 }).bindPopup(label).addTo(tracksLayer);
+                    L.polyline(t.circuit, { color: '#1B6B4A', weight: 4, opacity: .8 }).bindPopup(label).addTo(tracksLayer);
+                    try { if (window.GeoTrackEnds) GeoTrackEnds.addEvents(map, t, { layer: tracksLayer }); } catch (e) { console.warn('Pausas/descargas:', e); }
                     // as setas são um extra: se o script não carregou, o resto do mapa continua
                     try { if (window.GeoTrackArrows) this.gt().arrows.push(GeoTrackArrows.add(map, t.runs)); } catch (e) { console.warn('Setas dos percursos:', e); }
                     try { if (window.GeoTrackEnds) GeoTrackEnds.add(map, t.line, { start: t.start, end: t.end, layer: tracksLayer }); } catch (e) { console.warn('Início/fim dos percursos:', e); }
@@ -126,6 +127,8 @@
             <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('start') : ''"></span> início &nbsp;
             <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('end') : ''"></span> fim &nbsp;
             <span style="color:#C8741E">●</span> paragem &nbsp;
+            <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('pause') : ''"></span> pausa &nbsp;
+            <span x-data x-html="window.GeoTrackEnds ? GeoTrackEnds.legend('unload') : ''"></span> descarga &nbsp;
             <span style="display:inline-block;transform:translateY(1px)">&#10148;</span> sentido do percurso
             — passe o rato (ou toque) nas marcas para ver o técnico e a hora
         </p>

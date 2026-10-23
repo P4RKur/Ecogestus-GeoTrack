@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Tracks\Schemas;
 
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Models\Track;
+use App\Support\FormAnswers;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Grid;
@@ -38,11 +39,31 @@ class TrackInfolist
                         TextEntry::make('ended_at')->label('Fim')->dateTime('d/m/Y H:i'),
                         TextEntry::make('points_count')->label('Pontos GPS'),
                     ]),
+                    // marcadas pelo técnico na app: fora das contas do circuito
+                    Grid::make(['default' => 2, 'md' => 4])
+                        ->visible(fn (Track $t) => $t->pauses > 0 || $t->unloads > 0)
+                        ->schema([
+                            TextEntry::make('pauses')->label('Pausas')
+                                ->formatStateUsing(fn (Track $t) => $t->pauses.' · '.Track::formatDuration($t->pause_s)),
+                            TextEntry::make('unloads')->label('Descargas')
+                                ->formatStateUsing(fn (Track $t) => $t->unloads.' · '.Track::formatDuration($t->unload_s)),
+                            TextEntry::make('unload_distance_m')->label('Distância das descargas')
+                                ->formatStateUsing(fn ($state) => Track::formatDistance((float) $state)),
+                        ]),
                 ]),
+            Section::make('Formulário do percurso')
+                ->columnSpanFull()
+                ->visible(fn (Track $t) => $t->form_data !== null)
+                ->schema(fn (Track $track) => collect(FormAnswers::sections($track->formVersion, $track->form_data ?? []))
+                    ->map(fn ($s) => Section::make($s['section'])->compact()->columns(2)->schema(
+                        collect($s['rows'])->map(fn ($row) => TextEntry::make('answer_'.$row['key'])
+                            ->label($row['label'])
+                            ->state($row['value']))->all()
+                    ))->all() ?: [TextEntry::make('no_answers')->hiddenLabel()->state('Sem respostas.')]),
             Section::make('Rota')
                 ->columnSpanFull()
                 ->schema([ViewEntry::make('map')->hiddenLabel()->view('filament.components.track-map')]),
-            Section::make('Movimento e paragens')
+            Section::make(fn (Track $t) => $t->pauses || $t->unloads ? 'Movimento, paragens, pausas e descargas' : 'Movimento e paragens')
                 ->columnSpanFull()
                 ->schema([ViewEntry::make('timeline')->hiddenLabel()->view('filament.components.track-timeline')]),
         ]);

@@ -50,6 +50,21 @@ class ProjectInfolist
                                 ? 'Reveja as perguntas no separador "Formulário" em baixo. Ao ativar, o formulário é publicado e bloqueado.'
                                 : 'Faça as alterações no separador "Formulário" e depois use "Publicar nova versão".')),
                 ]),
+            Section::make('Formulário do percurso')
+                ->columnSpanFull()
+                ->schema([
+                    TextEntry::make('track_form_state')
+                        ->hiddenLabel()
+                        ->state(fn (Project $p) => self::trackFormState($p))
+                        ->badge()
+                        ->color(fn (Project $p) => match (true) {
+                            $p->trackFormFields()->where('active', true)->doesntExist() && ! $p->current_track_form_version_id => 'gray',
+                            $p->status === ProjectStatus::Draft || $p->track_form_unlocked_at !== null || ! $p->current_track_form_version_id => 'warning',
+                            default => 'success',
+                        })
+                        ->icon(fn (Project $p) => $p->current_track_form_version_id && $p->track_form_unlocked_at === null
+                            ? 'heroicon-o-lock-closed' : 'heroicon-o-pencil-square'),
+                ]),
             Section::make('Detalhes')
                 ->columnSpanFull()
                 ->collapsed()
@@ -64,6 +79,20 @@ class ProjectInfolist
                     TextEntry::make('description')->label('Descrição')->placeholder('—')->columnSpanFull(),
                 ]),
         ]);
+    }
+
+    private static function trackFormState(Project $p): string
+    {
+        $count = $p->trackFormFields()->where('active', true)->count();
+        $v = $p->currentTrackFormVersion?->version;
+
+        return match (true) {
+            $count === 0 && ! $v => 'Sem formulário: os percursos começam logo, sem perguntas',
+            $p->status === ProjectStatus::Draft => "Rascunho · {$count} perguntas · publicado ao ativar o projeto",
+            ! $v => "Por publicar · {$count} perguntas · use \"Publicar formulário do percurso\"",
+            $p->track_form_unlocked_at !== null => "Desbloqueado para alteração (em uso: v{$v}) · {$count} perguntas",
+            default => "Bloqueado · versão {$v} · {$count} perguntas",
+        };
     }
 
     private static function formState(Project $p): string

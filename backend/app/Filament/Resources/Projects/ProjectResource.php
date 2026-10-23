@@ -7,6 +7,7 @@ use App\Filament\Resources\Projects\Pages\EditProject;
 use App\Filament\Resources\Projects\Pages\ListProjects;
 use App\Filament\Resources\Projects\Pages\ViewProject;
 use App\Filament\Resources\Projects\RelationManagers\FormFieldsRelationManager;
+use App\Filament\Resources\Projects\RelationManagers\TrackFormFieldsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\MembersRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\RecordsRelationManager;
 use App\Filament\Resources\Projects\RelationManagers\TracksRelationManager;
@@ -66,6 +67,7 @@ class ProjectResource extends Resource
     {
         return [
             FormFieldsRelationManager::class,
+            TrackFormFieldsRelationManager::class,
             MembersRelationManager::class,
             RecordsRelationManager::class,
             TracksRelationManager::class,

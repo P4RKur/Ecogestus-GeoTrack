@@ -20,16 +20,23 @@
         </thead>
         <tbody>
             @foreach ($segments as $s)
-                <tr style="border-top:1px solid rgba(127,127,127,.2)">
-                    <td style="padding:.4rem .5rem;font-weight:600;color:{{ $s->isStop() ? '#C8741E' : '#1E8E3E' }}">
-                        {{ $s->isStop() ? '■ Parado' : '▶ Em movimento' }}
+                {{-- pausas e descargas (marcadas pelo técnico) com fundo, para se distinguirem do que o GPS calculou --}}
+                <tr style="border-top:1px solid rgba(127,127,127,.2){{ in_array($s->state, ['pause', 'unload'], true) ? ';background:'.$s->color().'14' : '' }}">
+                    <td style="padding:.4rem .5rem;font-weight:600;color:{{ $s->color() }}">
+                        {{ $s->symbol() }} {{ $s->label() }}
                     </td>
                     <td style="padding:.4rem .5rem">{{ $s->started_at->timezone($tz)->format('H:i:s') }}</td>
                     <td style="padding:.4rem .5rem">{{ $s->ended_at->timezone($tz)->format('H:i:s') }}</td>
                     <td style="padding:.4rem .5rem">{{ \App\Models\Track::formatDuration($s->duration_s) }}</td>
-                    <td style="padding:.4rem .5rem;text-align:right">{{ $s->isStop() ? '—' : \App\Models\Track::formatDistance($s->distance_m) }}</td>
+                    <td style="padding:.4rem .5rem;text-align:right">{{ $s->hasDistance() ? \App\Models\Track::formatDistance($s->distance_m) : '—' }}</td>
                 </tr>
             @endforeach
         </tbody>
     </table>
+    @if ($track->pauses || $track->unloads)
+        <p style="font-size:.8rem;opacity:.75;margin-top:.5rem">
+            O tempo das pausas e das descargas e a distância das descargas não entram nas contas do circuito
+            (distância, tempos em movimento e parado, velocidades).
+        </p>
+    @endif
 @endif

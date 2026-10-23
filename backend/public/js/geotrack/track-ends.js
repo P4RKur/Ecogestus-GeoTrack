@@ -40,8 +40,52 @@
         return m;
     }
 
+    // Pausas (azul, "II") e trajetos de descarga (roxo tracejado): docs/PERCURSOS.md §Pausas e descargas.
+    const PAUSE = { color: '#2563EB', symbol: 'II', size: 20, font: 9, nudge: '0' };
+    const UNLOAD = { color: '#7C3AED' };
+
+    function pauseIcon() {
+        const el = document.createElement('div');
+        el.style.cssText = [
+            `width:${PAUSE.size}px`, `height:${PAUSE.size}px`, 'border-radius:4px', 'box-sizing:border-box',
+            `background:${PAUSE.color}`, 'border:2px solid #fff', 'box-shadow:0 1px 4px rgba(0,0,0,.45)',
+            'color:#fff', `font-size:${PAUSE.font}px`, 'font-weight:800', `line-height:${PAUSE.size - 4}px`, 'text-align:center',
+        ].join(';');
+        el.textContent = PAUSE.symbol;
+
+        return L.divIcon({ html: el, className: '', iconSize: [PAUSE.size, PAUSE.size], iconAnchor: [PAUSE.size / 2, PAUSE.size / 2] });
+    }
+
+    /**
+     * Desenha as descargas (linhas) e as pausas (marcas) de um percurso em opts.layer (ou no mapa).
+     * events: { unloads: [{ line: [[lat, lng], ...], label }], pauses: [{ lat, lng, label }] }
+     */
+    function addEvents(map, events, opts = {}) {
+        const target = opts.layer || map;
+        const out = [];
+        (events.unloads || []).forEach(u => {
+            const el = document.createElement('span'); el.textContent = u.label;
+            out.push(L.polyline(u.line, { color: UNLOAD.color, weight: 4, opacity: .9, dashArray: '8 6' })
+                .bindTooltip(el, { sticky: true }).addTo(target));
+        });
+        (events.pauses || []).forEach(p => {
+            out.push(L.marker([p.lat, p.lng], { icon: pauseIcon(), keyboard: false, title: p.label, zIndexOffset: 900 })
+                .bindTooltip(p.label, { direction: 'top', offset: [0, -10] }).addTo(target));
+        });
+
+        return out;
+    }
+
     /** Pequena marca para legendas (HTML): igual à do mapa, mais pequena. */
     function legend(kind) {
+        if (kind === 'pause') {
+            return `<span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${PAUSE.color};`
+                + 'border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);color:#fff;font-size:6px;font-weight:800;'
+                + 'line-height:10px;text-align:center;vertical-align:-2px;box-sizing:border-box">II</span>';
+        }
+        if (kind === 'unload') {
+            return `<span style="display:inline-block;width:22px;height:0;border-top:3px dashed ${UNLOAD.color};vertical-align:3px"></span>`;
+        }
         const s = STYLES[kind];
 
         return `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${s.color};`
@@ -51,6 +95,7 @@
 
     window.GeoTrackEnds = {
         legend,
+        addEvents,
         // As marcas entram diretamente em opts.layer (ou no mapa): um featureGroup continua a saber
         // calcular os limites para o enquadramento. Devolve [início, fim].
         add(map, line, opts = {}) {

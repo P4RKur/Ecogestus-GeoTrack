@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Projects\Pages;
 
+use App\Enums\FormKind;
 use App\Enums\ProjectStatus;
 use App\Enums\UserRole;
 use App\Exceptions\ProjectRuleException;
@@ -72,7 +73,7 @@ class ViewProject extends ViewRecord
                 ->label('Publicar nova versão')
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('warning')
-                ->visible(fn () => $this->record->form_unlocked_at !== null && $m->isOwner($this->record, $user))
+                ->visible(fn () => $m->canPublish($this->record, $user))
                 ->modalHeading('Publicar nova versão do formulário')
                 ->modalDescription('Os telemóveis recebem a nova versão na próxima sincronização. Os registos já feitos mantêm as perguntas com que foram preenchidos.')
                 ->schema([
@@ -95,6 +96,25 @@ class ViewProject extends ViewRecord
                     .'Não pode mudar o tipo nem apagar perguntas já publicadas. Fica registado na auditoria.')
                 ->action(fn () => $this->run(fn () => $m->unlockForm($this->record, $user), 'Formulário desbloqueado.')),
 
+            // Formulário do percurso: publicar (primeira vez num projeto ativo, ou depois de desbloquear)
+            Action::make('publishTrackForm')
+                ->label(fn () => $this->record->current_track_form_version_id ? 'Publicar formulário do percurso' : 'Publicar formulário do percurso (v1)')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->color('warning')
+                ->visible(fn () => $m->canPublish($this->record, $user, FormKind::Track))
+                ->modalHeading('Publicar o formulário do percurso')
+                ->modalDescription('Os telemóveis recebem-no na próxima sincronização e passam a pedi-lo ao carregar em "Iniciar percurso". '
+                    .'Os percursos já feitos não mudam.')
+                ->schema([
+                    Textarea::make('reason')->label('Motivo')->required()->rows(3)
+                        ->default(fn () => $this->record->current_track_form_version_id ? null : 'Novo formulário do percurso')
+                        ->placeholder('Ex: passar a registar a matrícula da viatura'),
+                ])
+                ->action(fn (array $data) => $this->run(
+                    fn () => $m->publishNewVersion($this->record, $user, $data['reason'], FormKind::Track),
+                    'Formulário do percurso publicado e bloqueado.',
+                )),
+
             Action::make('map')
                 ->label('Mapa')
                 ->icon('heroicon-o-map')
@@ -106,6 +126,14 @@ class ViewProject extends ViewRecord
             EditAction::make()->label('Editar dados'),
 
             ActionGroup::make([
+                Action::make('unlockTrackForm')
+                    ->label('Desbloquear formulário do percurso')
+                    ->icon('heroicon-o-lock-open')
+                    ->visible(fn () => $m->canUnlockForm($this->record, $user, FormKind::Track))
+                    ->requiresConfirmation()
+                    ->modalHeading('Desbloquear o formulário do percurso?')
+                    ->modalDescription('Exceção ao bloqueio, com as mesmas regras do formulário do registo. Fica registado na auditoria.')
+                    ->action(fn () => $this->run(fn () => $m->unlockForm($this->record, $user, FormKind::Track), 'Formulário do percurso desbloqueado.')),
                 Action::make('pause')
                     ->label('Pôr em pausa')
                     ->icon('heroicon-o-pause')

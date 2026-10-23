@@ -238,7 +238,7 @@ class ProjectMap extends Page
         [$start, $end] = $this->period();
 
         return $project->tracks()
-            ->with(['user:id,uuid,name', 'stopSegments', 'segments'])
+            ->with(['user:id,uuid,name', 'stopSegments', 'segments', 'events'])
             ->when($this->technician, fn ($q) => $q->whereHas('user', fn ($u) => $u->where('uuid', $this->technician)))
             ->when($start, fn ($q) => $q->where('ended_at', '>=', $start))
             ->when($end, fn ($q) => $q->where('started_at', '<=', $end))
@@ -252,9 +252,14 @@ class ProjectMap extends Page
                 $step = max(1, (int) ceil($points->count() / self::MAX_TRACK_POINTS));
                 $line = $points->filter(fn ($p, $i) => $i % $step === 0 || $i === $points->count() - 1)
                     ->map(fn ($p) => [$p->latitude, $p->longitude])->values()->all();
+                // com pausas/descargas: circuito por troços, descargas e pausas à parte
+                $parts = $t->events->isNotEmpty() ? $t->routeParts(self::MAX_TRACK_POINTS) : null;
 
                 return [
                     'line' => $line,
+                    'circuit' => $parts['circuit'] ?? [$line],
+                    'unloads' => $parts['unloads'] ?? [],
+                    'pauses' => $parts['pauses'] ?? [],
                     'label' => $t->user->name.' · '.$t->started_at->timezone($tz)->format('d/m/Y H:i')
                         .' · '.Track::formatDistance($t->distance_m).' · '.Track::formatDuration($t->duration_s),
                     'url' => TrackResource::getUrl('view', ['record' => $t]),

@@ -58,6 +58,26 @@ class CreateProject extends CreateRecord
                         .'O formulário só fica bloqueado quando ativar o projeto.'),
                 ]),
 
+            Step::make('Formulário do percurso')
+                ->icon('heroicon-o-map-pin')
+                ->description('Opcional')
+                ->schema([
+                    Radio::make('track_form_source')
+                        ->label('Perguntas ao iniciar um percurso')
+                        ->options(FormTemplates::trackOptions() + ['copy' => 'Copiar de outro projeto'])
+                        ->default('none')
+                        ->required()
+                        ->live(),
+                    Select::make('track_copy_from')
+                        ->label('Projeto a copiar')
+                        ->options(fn () => Project::query()->whereHas('trackFormFields')->orderByDesc('created_at')->pluck('name', 'id'))
+                        ->searchable()
+                        ->required(fn (Get $get) => $get('track_form_source') === 'copy')
+                        ->visible(fn (Get $get) => $get('track_form_source') === 'copy'),
+                    Text::make('Na app, o técnico responde a estas perguntas ao carregar em "Iniciar percurso", antes de começar a gravar. '
+                        .'Pode criar ou alterar o formulário do percurso mais tarde, no separador "Formulário do percurso" do projeto.'),
+                ]),
+
             Step::make('Equipa')
                 ->icon('heroicon-o-user-group')
                 ->schema([
@@ -81,10 +101,12 @@ class CreateProject extends CreateRecord
         $source = $data['form_source'] ?? 'blank';
         $copyFrom = $source === 'copy' ? Project::find($data['copy_from'] ?? null) : null;
         $technicians = $data['technician_ids'] ?? [];
+        $trackSource = $data['track_form_source'] ?? 'none';
+        $trackCopyFrom = $trackSource === 'copy' ? Project::find($data['track_copy_from'] ?? null) : null;
 
-        unset($data['form_source'], $data['copy_from'], $data['technician_ids']);
+        unset($data['form_source'], $data['copy_from'], $data['technician_ids'], $data['track_form_source'], $data['track_copy_from']);
 
-        return app(ProjectManager::class)->create($data, auth()->user(), $source, $copyFrom, $technicians);
+        return app(ProjectManager::class)->create($data, auth()->user(), $source, $copyFrom, $technicians, $trackSource, $trackCopyFrom);
     }
 
     protected function getRedirectUrl(): string

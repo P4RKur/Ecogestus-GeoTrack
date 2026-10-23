@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Projects\RelationManagers;
 
 use App\Enums\FieldType;
+use App\Enums\FormKind;
 use App\Exceptions\ProjectRuleException;
 use App\Models\Project;
 use App\Models\ProjectFormField;
@@ -36,6 +37,8 @@ use Illuminate\Support\Str;
 /**
  * Editor das perguntas do projeto. Livre em rascunho; depois de ativo, só o responsável,
  * com o formulário desbloqueado e com as regras de docs/FORMULARIOS.md §2.
+ *
+ * Serve o formulário do registo; TrackFormFieldsRelationManager reutiliza-o para o do percurso.
  */
 class FormFieldsRelationManager extends RelationManager
 {
@@ -46,6 +49,9 @@ class FormFieldsRelationManager extends RelationManager
     protected static ?string $title = 'Formulário';
 
     protected static string|\BackedEnum|null $icon = 'heroicon-o-clipboard-document-list';
+
+    /** Que formulário do projeto este separador edita. */
+    protected static FormKind $formKind = FormKind::Record;
 
     private function manager(): ProjectManager
     {
@@ -60,7 +66,7 @@ class FormFieldsRelationManager extends RelationManager
 
     private function editable(): bool
     {
-        return $this->manager()->canEditForm($this->project(), auth()->user());
+        return $this->manager()->canEditForm($this->project(), auth()->user(), static::$formKind);
     }
 
     public function isReadOnly(): bool
@@ -88,7 +94,7 @@ class FormFieldsRelationManager extends RelationManager
                 TextInput::make('section_label')
                     ->label('Secção')
                     ->required()
-                    ->datalist(fn () => $project->formFields()->reorder('order')->pluck('section_label')->unique()->values()->all())
+                    ->datalist(fn () => $project->formFieldsOf(static::$formKind)->reorder('order')->pluck('section_label')->unique()->values()->all())
                     ->helperText('Escolha uma existente ou escreva uma nova.'),
                 Textarea::make('help_text')
                     ->label(fn (Get $get) => $get('type') === FieldType::Note->value ? 'Texto da nota' : 'Ajuda para o técnico')
@@ -233,7 +239,7 @@ class FormFieldsRelationManager extends RelationManager
                         ->schema([
                             Select::make('show_if_field')
                                 ->label('Pergunta')
-                                ->options(fn (?ProjectFormField $record) => $project->formFields()
+                                ->options(fn (?ProjectFormField $record) => $project->formFieldsOf(static::$formKind)
                                     ->whereIn('type', [...self::CHOICE_SOURCES, ...self::NUMBER_SOURCES])
                                     ->when($record, fn ($q) => $q->whereKeyNot($record->id))
                                     ->orderBy('order')
@@ -273,7 +279,7 @@ class FormFieldsRelationManager extends RelationManager
     /** Secções pela ordem do formulário: section_key → nome. */
     private function sections(): array
     {
-        return $this->project()->formFields()->reorder()->orderBy('order')->get(['section_key', 'section_label'])
+        return $this->project()->formFieldsOf(static::$formKind)->reorder()->orderBy('order')->get(['section_key', 'section_label'])
             ->unique('section_key')
             ->pluck('section_label', 'section_key')
             ->all();
@@ -283,7 +289,7 @@ class FormFieldsRelationManager extends RelationManager
     private function moveSection(string $sectionKey, string $afterKey): void
     {
         DB::transaction(function () use ($sectionKey, $afterKey) {
-            $groups = $this->project()->formFields()->reorder()->orderBy('order')->get()
+            $groups = $this->project()->formFieldsOf(static::$formKind)->reorder()->orderBy('order')->get()
                 ->groupBy('section_key'); // mantém a ordem de aparecimento das secções
 
             $moving = $groups->pull($sectionKey);
@@ -312,10 +318,10 @@ class FormFieldsRelationManager extends RelationManager
         $project = $this->project();
 
         DB::transaction(function () use ($project, $field, $sectionLabel, $after) {
-            $sectionKey = $project->formFields()->where('section_label', $sectionLabel)->whereKeyNot($field->id)->value('section_key')
+            $sectionKey = $project->formFieldsOf(static::$formKind)->where('section_label', $sectionLabel)->whereKeyNot($field->id)->value('section_key')
                 ?? (Str::of(Str::ascii($sectionLabel))->lower()->replaceMatches('/[^a-z0-9]+/', '_')->trim('_')->value() ?: 'geral');
 
-            $others = $project->formFields()->whereKeyNot($field->id)->reorder()->orderBy('order')->get()->values();
+            $others = $project->formFieldsOf(static::$formKind)->whereKeyNot($field->id)->reorder()->orderBy('order')->get()->values();
 
             $index = match (true) {
                 $after !== self::MOVE_TO_START && ($i = $others->search(fn ($o) => $o->field_key === $after)) !== false => $i + 1,
@@ -358,7 +364,7 @@ class FormFieldsRelationManager extends RelationManager
         if (! $fieldKey) {
             return false;
         }
-        $type = $this->project()->formFields()->where('field_key', $fieldKey)->value('type'); // já vem convertido pelo cast
+        $type = $this->project()->formFieldsOf(static::$formKind)->where('field_key', $fieldKey)->value('type'); // já vem convertido pelo cast
 
         return in_array($type instanceof FieldType ? $type : FieldType::tryFrom((string) $type), self::NUMBER_SOURCES, true);
     }
@@ -366,7 +372,7 @@ class FormFieldsRelationManager extends RelationManager
     /** Valores possíveis da pergunta usada na condição. */
     private function valueOptions(?string $fieldKey): array
     {
-        $field = $fieldKey ? $this->project()->formFields()->where('field_key', $fieldKey)->first() : null;
+        $field = $fieldKey ? $this->project()->formFieldsOf(static::$formKind)->where('field_key', $fieldKey)->first() : null;
 
         if (! $field) {
             return [];
@@ -386,7 +392,7 @@ class FormFieldsRelationManager extends RelationManager
 
         return $table
             ->recordTitleAttribute('label')
-            ->description($this->manager()->formLockReason($this->project(), auth()->user()))
+            ->description($this->manager()->formLockReason($this->project(), auth()->user(), static::$formKind))
             ->defaultSort('order')
             ->reorderable('order', $editable)
             ->groups([Group::make('section_label')->label('Secção')->collapsible()
@@ -437,7 +443,7 @@ class FormFieldsRelationManager extends RelationManager
                     ])
                     ->action(function (array $data) {
                         $project = $this->project();
-                        $this->guard(fn () => $this->manager()->canEditForm($project, auth()->user())
+                        $this->guard(fn () => $this->manager()->canEditForm($project, auth()->user(), static::$formKind)
                             ?: throw new ProjectRuleException('O formulário está bloqueado.'));
                         $this->moveSection($data['section'], $data['after']);
                         Notification::make()->success()->title('Secção movida.')->send();
@@ -467,17 +473,17 @@ class FormFieldsRelationManager extends RelationManager
                     ->schema([TextInput::make('label')->label('Texto da nova pergunta')->required()->maxLength(255)])
                     ->action(function (ProjectFormField $f, array $data) {
                         $project = $this->project();
-                        $this->guard(fn () => $this->manager()->canEditForm($project, auth()->user())
+                        $this->guard(fn () => $this->manager()->canEditForm($project, auth()->user(), static::$formKind)
                             ?: throw new ProjectRuleException('O formulário está bloqueado.'));
 
                         DB::transaction(function () use ($f, $data, $project) {
                             // abre espaço logo a seguir à original
-                            $project->formFields()->where('order', '>', $f->order)->increment('order');
+                            $project->formFieldsOf(static::$formKind)->where('order', '>', $f->order)->increment('order');
 
                             $copy = $f->replicate(['field_key', 'order']);
                             $copy->fill([
                                 'label' => trim($data['label']),
-                                'field_key' => $this->manager()->makeFieldKey($project, $data['label']),
+                                'field_key' => $this->manager()->makeFieldKey($project, $data['label'], static::$formKind),
                                 'order' => $f->order + 1,
                                 'active' => true,
                             ])->save();
@@ -495,21 +501,21 @@ class FormFieldsRelationManager extends RelationManager
                     ->modalSubmitActionLabel('Mover')
                     ->fillForm(fn (ProjectFormField $f) => [
                         'section_label' => $f->section_label,
-                        'after' => $this->project()->formFields()->where('section_key', $f->section_key)
+                        'after' => $this->project()->formFieldsOf(static::$formKind)->where('section_key', $f->section_key)
                             ->where('order', '<', $f->order)->reorder()->orderByDesc('order')->value('field_key') ?? self::MOVE_TO_START,
                     ])
                     ->schema(fn (ProjectFormField $f) => [
                         TextInput::make('section_label')
                             ->label('Secção')
                             ->required()
-                            ->datalist(fn () => $this->project()->formFields()->reorder('order')->pluck('section_label')->unique()->values()->all())
+                            ->datalist(fn () => $this->project()->formFieldsOf(static::$formKind)->reorder('order')->pluck('section_label')->unique()->values()->all())
                             ->helperText('Escolha uma existente ou escreva uma nova (fica no fim do formulário).')
                             ->live(onBlur: true)
                             ->afterStateUpdated(fn (Set $set) => $set('after', self::MOVE_TO_START)),
                         Select::make('after')
                             ->label('Posição')
                             ->required()
-                            ->options(fn (Get $get) => [self::MOVE_TO_START => 'No início da secção'] + $this->project()->formFields()
+                            ->options(fn (Get $get) => [self::MOVE_TO_START => 'No início da secção'] + $this->project()->formFieldsOf(static::$formKind)
                                 ->where('section_label', $get('section_label'))
                                 ->whereKeyNot($f->id)
                                 ->reorder()->orderBy('order')
@@ -519,7 +525,7 @@ class FormFieldsRelationManager extends RelationManager
                     ])
                     ->action(function (ProjectFormField $f, array $data) {
                         $project = $this->project();
-                        $this->guard(fn () => $this->manager()->canEditForm($project, auth()->user())
+                        $this->guard(fn () => $this->manager()->canEditForm($project, auth()->user(), static::$formKind)
                             ?: throw new ProjectRuleException('O formulário está bloqueado.'));
                         $this->moveField($f, trim($data['section_label']), $data['after']);
                         Notification::make()->success()->title('Pergunta movida.')->send();
@@ -608,12 +614,13 @@ class FormFieldsRelationManager extends RelationManager
 
         // chave interna e ordem só na criação
         if (! $record) {
-            $data['field_key'] = $this->manager()->makeFieldKey($project, $data['label']);
-            $data['order'] = (int) $project->formFields()->max('order') + 10;
+            $data['form'] = static::$formKind;
+            $data['field_key'] = $this->manager()->makeFieldKey($project, $data['label'], static::$formKind);
+            $data['order'] = (int) $project->formFieldsOf(static::$formKind)->max('order') + 10;
             $data['active'] = true;
         }
 
-        $data['section_key'] = $project->formFields()->where('section_label', $data['section_label'])->value('section_key')
+        $data['section_key'] = $project->formFieldsOf(static::$formKind)->where('section_label', $data['section_label'])->value('section_key')
             ?? (Str::of(Str::ascii($data['section_label']))->lower()->replaceMatches('/[^a-z0-9]+/', '_')->trim('_')->value() ?: 'geral');
 
         $type = $data['type'] ?? $record?->type->value;
@@ -698,7 +705,7 @@ class FormFieldsRelationManager extends RelationManager
             return ['all' => [['field' => $field, 'op' => in_array($op, ['gt', 'gte', 'eq', 'lt', 'lte'], true) ? $op : 'gt', 'value' => $n]]];
         }
 
-        $type = $this->project()->formFields()->where('field_key', $field)->value('type'); // já vem convertido pelo cast
+        $type = $this->project()->formFieldsOf(static::$formKind)->where('field_key', $field)->value('type'); // já vem convertido pelo cast
         $isBool = ($type instanceof FieldType ? $type : FieldType::tryFrom((string) $type)) === FieldType::Boolean;
         $values = array_map(fn ($v) => $isBool ? $v === 'true' : (string) $v, $data['show_if_values'] ?? []);
 
