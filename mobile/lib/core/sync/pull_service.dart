@@ -52,6 +52,7 @@ class PullService {
                 openForCollection: p['open_for_collection'] as bool,
                 settingsJson: Value(jsonEncode(p['settings'] ?? const {})),
                 formVersionUuid: Value(p['form_version_uuid'] as String?),
+                trackFormVersionUuid: Value(p['track_form_version_uuid'] as String?),
                 myRole: Value(p['my_role'] as String?),
                 syncedAt: now,
               ));
@@ -63,6 +64,7 @@ class PullService {
           await _db.into(_db.formVersions).insertOnConflictUpdate(FormVersionsCompanion.insert(
                 uuid: f['uuid'] as String,
                 projectUuid: f['project_uuid'] as String,
+                form: Value(f['form'] as String? ?? 'record'),
                 version: f['version'] as int,
                 schemaJson: jsonEncode(f['schema']),
               ));

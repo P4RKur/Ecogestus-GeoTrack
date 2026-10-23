@@ -99,3 +99,17 @@ Qualquer tipo novo tem de ser suportado **em simultâneo** no validador do servi
 (`mobile/lib/core/forms/form_schema.dart` + `mobile/lib/features/forms/dynamic_form.dart`),
 **antes** de o editor o oferecer. Uma app antiga que receba um tipo desconhecido mostra
 "Atualize a aplicação" em vez de ignorar a pergunta.
+
+## 5. Formulário do percurso (opcional)
+
+Além do formulário do registo, um projeto pode ter um **formulário do percurso**: perguntas que a app faz ao
+carregar em "Iniciar percurso" (ex.: matrícula da viatura, circuito, equipa). Sem perguntas, o percurso começa logo.
+
+- Cria-se no assistente "Novo projeto" (sem formulário, modelo "Circuito de recolha" ou cópia de outro projeto) ou
+  depois, no separador **Formulário do percurso** do projeto. Mesmo editor e mesmos tipos de pergunta.
+- **Mesmas regras de bloqueio** (§1–2): em rascunho edita-se livremente; ao ativar o projeto é publicado (v1) se
+  tiver perguntas; depois disso só o responsável desbloqueia e publica nova versão, com motivo.
+- Num projeto **já ativo sem formulário do percurso**, o responsável pode criá-lo e publicá-lo ("Publicar
+  formulário do percurso") sem desbloquear — não há respostas antigas a proteger.
+- As versões e as chaves das perguntas numeram-se à parte das do registo (`project_form_fields.form` /
+  `project_form_versions.form` = `record` | `track`).

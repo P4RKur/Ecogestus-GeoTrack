@@ -10,9 +10,23 @@ class TrackSample {
   final double? acc;
 }
 
+/// Pausa ou descarga marcada pelo técnico (docs/PERCURSOS.md §Pausas e descargas). [start]/[end] em segundos.
+class TrackEventInput {
+  const TrackEventInput({required this.type, required this.start, required this.end, this.lat, this.lng});
+
+  static const pause = 'pause';
+  static const unload = 'unload';
+
+  final String type;
+  final int start;
+  final int end;
+  final double? lat;
+  final double? lng;
+}
+
 class TrackSegmentResult {
   const TrackSegmentResult({
-    required this.moving,
+    required this.state,
     required this.start,
     required this.end,
     required this.distanceM,
@@ -20,19 +34,25 @@ class TrackSegmentResult {
     this.lng,
   });
 
-  final bool moving;
+  /// moving | stopped (calculados a partir do GPS) | pause | unload (marcados pelo técnico)
+  final String state;
   final int start;
   final int end;
   final double distanceM;
 
-  /// Paragens: posição média.
+  /// Paragens: posição média. Pausas e descargas: onde começaram.
   final double? lat;
   final double? lng;
+
+  bool get moving => state == 'moving';
+  bool get stopped => state == 'stopped';
+  bool get isPause => state == TrackEventInput.pause;
+  bool get isUnload => state == TrackEventInput.unload;
 
   int get durationS => end - start;
 
   Map<String, dynamic> toJson() => {
-        'state': moving ? 'moving' : 'stopped',
+        'state': state,
         'start': start,
         'end': end,
         'duration_s': durationS,
@@ -42,7 +62,7 @@ class TrackSegmentResult {
       };
 
   factory TrackSegmentResult.fromJson(Map<String, dynamic> j) => TrackSegmentResult(
-        moving: j['state'] == 'moving',
+        state: j['state'] as String,
         start: (j['start'] as num).toInt(),
         end: (j['end'] as num).toInt(),
         distanceM: (j['distance_m'] as num).toDouble(),
@@ -59,10 +79,16 @@ class TrackStats {
     required this.stoppedS,
     required this.segments,
     required this.pointsUsed,
+    this.pauses = 0,
+    this.pauseS = 0,
+    this.unloads = 0,
+    this.unloadS = 0,
+    this.unloadDistanceM = 0,
   });
 
   static const empty = TrackStats(distanceM: 0, durationS: 0, movingS: 0, stoppedS: 0, segments: [], pointsUsed: 0);
 
+  /// Só o circuito: sem pausas nem descargas.
   final double distanceM;
   final int durationS;
   final int movingS;
@@ -70,7 +96,13 @@ class TrackStats {
   final List<TrackSegmentResult> segments;
   final int pointsUsed;
 
-  int get stops => segments.where((s) => !s.moving).length;
+  final int pauses;
+  final int pauseS;
+  final int unloads;
+  final int unloadS;
+  final double unloadDistanceM;
+
+  int get stops => segments.where((s) => s.stopped).length;
   double get avgSpeedKmh => durationS > 0 ? distanceM / durationS * 3.6 : 0;
   double get avgMovingSpeedKmh => movingS > 0 ? distanceM / movingS * 3.6 : 0;
 
@@ -99,6 +131,63 @@ class TrackAnalyzer {
 
   /// Precisão mínima atribuída a um ponto suavizado.
   static const smoothMinAccuracyM = 3.0;
+
+  /// Espelho exato de TrackAnalyzer::analyzeWithEvents() no servidor: o circuito são os pontos fora das
+  /// pausas e descargas, analisados troço a troço; os eventos entram nos segmentos (pause/unload).
+  TrackStats analyzeWithEvents(List<TrackSample> points, List<TrackEventInput> events) {
+    if (events.isEmpty) return analyze(points);
+    final sorted = [...events]..sort((a, b) => a.start.compareTo(b.start));
+
+    final segments = <TrackSegmentResult>[];
+    var used = 0, pauses = 0, pauseS = 0, unloads = 0, unloadS = 0;
+    var unloadDistance = 0.0;
+    int? after; // o troço seguinte começa depois do fim do último evento
+    for (final e in sorted) {
+      final piece = analyze(points.where((x) => (after == null || x.t > after) && x.t < e.start).toList());
+      segments.addAll(piece.segments);
+      used += piece.pointsUsed;
+
+      var distance = 0.0;
+      if (e.type == TrackEventInput.unload) {
+        distance = analyze(points.where((x) => x.t >= e.start && x.t <= e.end).toList()).distanceM;
+        unloads++;
+        unloadS += e.end - e.start;
+        unloadDistance += distance;
+      } else {
+        pauses++;
+        pauseS += e.end - e.start;
+      }
+
+      segments.add(TrackSegmentResult(
+        state: e.type,
+        start: e.start,
+        end: e.end,
+        distanceM: _round(distance, 1),
+        lat: e.lat == null ? null : _round(e.lat!, 7),
+        lng: e.lng == null ? null : _round(e.lng!, 7),
+      ));
+      after = after == null ? e.end : math.max(after, e.end);
+    }
+
+    final last = analyze(points.where((x) => x.t > after!).toList());
+    segments.addAll(last.segments);
+    used += last.pointsUsed;
+
+    final totals = _totals(segments, used);
+    return TrackStats(
+      distanceM: totals.distanceM,
+      durationS: totals.durationS,
+      movingS: totals.movingS,
+      stoppedS: totals.stoppedS,
+      segments: segments,
+      pointsUsed: used,
+      pauses: pauses,
+      pauseS: pauseS,
+      unloads: unloads,
+      unloadS: unloadS,
+      unloadDistanceM: _round(unloadDistance, 1),
+    );
+  }
 
   TrackStats analyze(List<TrackSample> input) {
     final raw = [...input.where((x) => (x.acc ?? 0) <= maxAccuracyM)]..sort((a, b) => a.t.compareTo(b.t));
@@ -173,7 +262,7 @@ class TrackAnalyzer {
     final segments = [
       for (final r in runs)
         TrackSegmentResult(
-          moving: r.moving,
+          state: r.moving ? 'moving' : 'stopped',
           start: r.start,
           end: r.end,
           distanceM: r.moving ? _round(r.dist, 1) : 0,
@@ -182,15 +271,20 @@ class TrackAnalyzer {
         ),
     ];
 
+    return _totals(segments, n);
+  }
+
+  /// Totais do circuito: só os segmentos em movimento/parado (a distância das descargas conta à parte).
+  TrackStats _totals(List<TrackSegmentResult> segments, int used) {
     final moving = segments.where((s) => s.moving).fold(0, (a, s) => a + s.durationS);
-    final stopped = segments.where((s) => !s.moving).fold(0, (a, s) => a + s.durationS);
+    final stopped = segments.where((s) => s.stopped).fold(0, (a, s) => a + s.durationS);
     return TrackStats(
-      distanceM: _round(segments.fold(0.0, (a, s) => a + s.distanceM), 1),
+      distanceM: _round(segments.where((s) => s.moving || s.stopped).fold(0.0, (a, s) => a + s.distanceM), 1),
       durationS: moving + stopped,
       movingS: moving,
       stoppedS: stopped,
       segments: segments,
-      pointsUsed: n,
+      pointsUsed: used,
     );
   }
 

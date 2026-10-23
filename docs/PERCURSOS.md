@@ -50,6 +50,32 @@ testadas com os mesmos casos em `docs/fixtures/tracks.json` (gerados por `docs/f
 Depois de afinar o algoritmo, `php artisan tracks:recompute` recalcula os percursos já guardados a partir dos
 pontos (os que não mudam ficam iguais).
 
+## Pausas e descargas
+
+Durante um percurso, a app tem dois botões, cada um com o seu "Terminar":
+
+| | GPS | Conta para o circuito? | No mapa |
+|---|---|---|---|
+| **Pausa** | desligado até "Terminar pausa" (poupa bateria) | não: nem tempo, nem distância, nem velocidade | marca azul "II" onde começou |
+| **Descarga** (ida e volta ao local de descarga) | continua a gravar | não; a distância e o tempo da descarga contam à parte | trajeto a roxo tracejado |
+
+- Só uma de cada vez; finalizar o percurso fecha a que estiver a decorrer.
+- São guardadas como eventos (`track_events`: tipo, início, fim, onde começou e onde acabou) e entram na linha
+  temporal como segmentos `pause` / `unload`, ao lado de `moving` / `stopped`.
+- Cálculo (`TrackAnalyzer::analyzeWithEvents`, igual na app): o circuito são os pontos **fora** dos eventos,
+  analisados troço a troço (entre eventos) com o algoritmo acima; os pontos de cada descarga dão a distância da
+  descarga. `distance_m`, `duration_s`, `moving_s`, `stopped_s` e as velocidades são só do circuito;
+  `pauses`, `pause_s`, `unloads`, `unload_s` e `unload_distance_m` ficam à parte.
+- O servidor limpa os eventos recebidos (dentro do percurso, por ordem, sem sobreposições) e `tracks:recompute`
+  recalcula-os a partir dos eventos guardados.
+
+## Formulário do percurso
+
+Opcional, por projeto ([FORMULARIOS.md §5](FORMULARIOS.md)). Se existir, a app mostra-o ao carregar em
+"Iniciar percurso" e só começa a gravar depois de respondidas as obrigatórias (valores por omissão como nos
+registos). As respostas vão com o percurso (`form_version`, `form_data`) e aparecem na página do percurso no painel.
+Um percurso nunca é recusado por causa do formulário: se as respostas não validarem, são guardadas tal como vieram.
+
 ## Setas de direção no mapa
 
 Nos mapas do percurso (app e painel) e na página *Mapa* do painel, a rota leva **uma seta a cada 50 m
@@ -70,11 +96,21 @@ mantê-los iguais.
 ```json
 { "uuid": "…", "project_uuid": "…", "device_id": "…",
   "started_at": "2026-10-02T08:00:00Z", "ended_at": "2026-10-02T12:10:00Z",
-  "points": [ { "t": "2026-10-02T08:00:04Z", "lat": 16.886, "lng": -24.988, "acc": 6, "alt": 32, "speed": 1.3 } ] }
+  "points": [ { "t": "2026-10-02T08:00:04Z", "lat": 16.886, "lng": -24.988, "acc": 6, "alt": 32, "speed": 1.3 } ],
+  "form_version": 1,
+  "form_data": { "viatura": "12-AB-34" },
+  "events": [
+    { "type": "pause",  "started_at": "2026-10-02T10:00:00Z", "ended_at": "2026-10-02T10:15:00Z", "lat": 32.80, "lng": -17.04,
+      "end_lat": 32.80, "end_lng": -17.04 },
+    { "type": "unload", "started_at": "2026-10-02T11:00:00Z", "ended_at": "2026-10-02T11:40:00Z", "lat": 32.81, "lng": -17.03,
+      "end_lat": 32.81, "end_lng": -17.03 } ] }
 ```
 
+`form_version`/`form_data`: respostas ao formulário do percurso (só se o projeto o tiver). `events`: pausas e
+descargas marcadas na app; `ended_at` em falta = fecha no fim do percurso.
+
 Resposta: `{ "uuid", "status": "created|unchanged|rejected", "stats": { distance_m, duration_s, moving_s,
-stopped_s, stops, avg_speed_kmh, avg_moving_speed_kmh } }`. O servidor **recalcula** as estatísticas a partir dos
+stopped_s, stops, avg_speed_kmh, avg_moving_speed_kmh, pauses, pause_s, unloads, unload_s, unload_distance_m } }`. O servidor **recalcula** as estatísticas a partir dos
 pontos (fonte de verdade); a app mostra as suas durante o percurso.
 
 ## Exportação de mapas

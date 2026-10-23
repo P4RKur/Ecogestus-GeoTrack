@@ -13,6 +13,9 @@ class Projects extends Table {
   BoolColumn get openForCollection => boolean()();
   TextColumn get settingsJson => text().withDefault(const Constant('{}'))();
   TextColumn get formVersionUuid => text().nullable()();
+
+  /// Formulário pedido ao iniciar um percurso (null = o percurso começa logo, sem perguntas).
+  TextColumn get trackFormVersionUuid => text().nullable()();
   TextColumn get myRole => text().nullable()();
   DateTimeColumn get syncedAt => dateTime()();
 
@@ -24,6 +27,9 @@ class Projects extends Table {
 class FormVersions extends Table {
   TextColumn get uuid => text()();
   TextColumn get projectUuid => text()();
+
+  /// record (formulário do registo) | track (formulário do percurso): as versões numeram-se à parte.
+  TextColumn get form => text().withDefault(const Constant('record'))();
   IntColumn get version => integer()();
   TextColumn get schemaJson => text()();
 
@@ -156,7 +162,19 @@ class Tracks extends Table {
   RealColumn get avgMovingSpeedKmh => real().withDefault(const Constant(0))();
   IntColumn get pointsCount => integer().withDefault(const Constant(0))();
 
-  /// Segmentos movimento/parado (JSON), para o detalhe sem rede.
+  /// Pausas (sem GPS) e descargas (trajeto à parte): fora das contas do circuito.
+  IntColumn get pauses => integer().withDefault(const Constant(0))();
+  IntColumn get pauseS => integer().withDefault(const Constant(0))();
+  IntColumn get unloads => integer().withDefault(const Constant(0))();
+  IntColumn get unloadS => integer().withDefault(const Constant(0))();
+  RealColumn get unloadDistanceM => real().withDefault(const Constant(0))();
+
+  /// Respostas ao formulário do percurso (se o projeto o tiver), com a versão em que foram dadas.
+  IntColumn get formVersion => integer().nullable()();
+  TextColumn get formVersionUuid => text().nullable()();
+  TextColumn get formDataJson => text().nullable()();
+
+  /// Segmentos movimento/parado/pausa/descarga (JSON), para o detalhe sem rede.
   TextColumn get segmentsJson => text().withDefault(const Constant('[]'))();
 
   IntColumn get syncState => intEnum<SyncState>()();
@@ -175,4 +193,18 @@ class TrackPoints extends Table {
   RealColumn get accuracy => real().nullable()();
   RealColumn get altitude => real().nullable()();
   RealColumn get speed => real().nullable()();
+}
+
+/// Pausas e descargas marcadas com os botões da app (docs/PERCURSOS.md §Pausas e descargas).
+/// Sem [endedAt] = a decorrer.
+class TrackEvents extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get trackUuid => text()();
+  TextColumn get type => text()(); // pause | unload
+  DateTimeColumn get startedAt => dateTime()();
+  DateTimeColumn get endedAt => dateTime().nullable()();
+  RealColumn get latitude => real().nullable()();
+  RealColumn get longitude => real().nullable()();
+  RealColumn get endLatitude => real().nullable()();
+  RealColumn get endLongitude => real().nullable()();
 }

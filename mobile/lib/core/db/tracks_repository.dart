@@ -18,7 +18,14 @@ class TracksRepository {
   Stream<Track?> watchActive() =>
       (_db.select(_db.tracks)..where((t) => t.status.equalsValue(TrackStatus.recording))).watchSingleOrNull();
 
-  Future<void> create({required String uuid, required String projectUuid, required String userUuid}) =>
+  Future<void> create({
+    required String uuid,
+    required String projectUuid,
+    required String userUuid,
+    int? formVersion,
+    String? formVersionUuid,
+    Map<String, dynamic>? formData,
+  }) =>
       _db.into(_db.tracks).insert(TracksCompanion.insert(
             uuid: uuid,
             projectUuid: projectUuid,
@@ -26,7 +33,68 @@ class TracksRepository {
             startedAt: DateTime.now(),
             status: TrackStatus.recording,
             syncState: SyncState.pending,
+            formVersion: Value(formVersion),
+            formVersionUuid: Value(formVersionUuid),
+            formDataJson: Value(formData == null ? null : jsonEncode(formData)),
           ));
+
+  // ---------------------------------------------------------------- pausas e descargas
+
+  Future<List<TrackEvent>> events(String trackUuid) => (_db.select(_db.trackEvents)
+        ..where((e) => e.trackUuid.equals(trackUuid))
+        ..orderBy([(e) => OrderingTerm.asc(e.startedAt)]))
+      .get();
+
+  /// A pausa ou descarga a decorrer (no máximo uma).
+  Future<TrackEvent?> openEvent(String trackUuid) => (_db.select(_db.trackEvents)
+        ..where((e) => e.trackUuid.equals(trackUuid) & e.endedAt.isNull()))
+      .getSingleOrNull();
+
+  Future<int> startEvent(String trackUuid, String type, {double? lat, double? lng}) =>
+      _db.into(_db.trackEvents).insert(TrackEventsCompanion.insert(
+            trackUuid: trackUuid,
+            type: type,
+            startedAt: DateTime.now(),
+            latitude: Value(lat),
+            longitude: Value(lng),
+          ));
+
+  Future<void> endEvent(int id, {DateTime? at, double? lat, double? lng}) =>
+      (_db.update(_db.trackEvents)..where((e) => e.id.equals(id))).write(TrackEventsCompanion(
+        endedAt: Value(at ?? DateTime.now()),
+        endLatitude: lat == null ? const Value.absent() : Value(lat),
+        endLongitude: lng == null ? const Value.absent() : Value(lng),
+      ));
+
+  /// Onde terminou uma pausa: o primeiro ponto GPS depois de retomar.
+  Future<void> setEventEnd(int id, double lat, double lng) =>
+      (_db.update(_db.trackEvents)..where((e) => e.id.equals(id)))
+          .write(TrackEventsCompanion(endLatitude: Value(lat), endLongitude: Value(lng)));
+
+  Stream<List<TrackEvent>> watchEvents(String trackUuid) => (_db.select(_db.trackEvents)
+        ..where((e) => e.trackUuid.equals(trackUuid))
+        ..orderBy([(e) => OrderingTerm.asc(e.startedAt)]))
+      .watch();
+
+  /// Para o analisador; um evento a decorrer termina em [now].
+  static TrackEventInput eventInputOf(TrackEvent e, {DateTime? now}) => TrackEventInput(
+        type: e.type,
+        start: e.startedAt.millisecondsSinceEpoch ~/ 1000,
+        end: (e.endedAt ?? now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000,
+        lat: e.latitude,
+        lng: e.longitude,
+      );
+
+  /// Formato da API (POST /tracks, campo "events").
+  static Map<String, dynamic> eventJson(TrackEvent e) => {
+        'type': e.type,
+        'started_at': e.startedAt.toUtc().toIso8601String(),
+        'ended_at': e.endedAt?.toUtc().toIso8601String(),
+        'lat': e.latitude,
+        'lng': e.longitude,
+        'end_lat': e.endLatitude,
+        'end_lng': e.endLongitude,
+      };
 
   Future<void> addPoint(String trackUuid, TrackPointsCompanion point) =>
       _db.into(_db.trackPoints).insert(point.copyWith(trackUuid: Value(trackUuid)));
@@ -56,6 +124,13 @@ class TracksRepository {
         avgSpeedKmh: server == null ? const Value.absent() : Value((server['avg_speed_kmh'] as num).toDouble()),
         avgMovingSpeedKmh:
             server == null ? const Value.absent() : Value((server['avg_moving_speed_kmh'] as num).toDouble()),
+        pauses: server?['pauses'] == null ? const Value.absent() : Value((server!['pauses'] as num).toInt()),
+        pauseS: server?['pause_s'] == null ? const Value.absent() : Value((server!['pause_s'] as num).toInt()),
+        unloads: server?['unloads'] == null ? const Value.absent() : Value((server!['unloads'] as num).toInt()),
+        unloadS: server?['unload_s'] == null ? const Value.absent() : Value((server!['unload_s'] as num).toInt()),
+        unloadDistanceM: server?['unload_distance_m'] == null
+            ? const Value.absent()
+            : Value((server!['unload_distance_m'] as num).toDouble()),
       ));
 
   Future<void> markError(String uuid, String message) =>
@@ -108,6 +183,11 @@ class TracksRepository {
         avgSpeedKmh: Value(s.avgSpeedKmh),
         avgMovingSpeedKmh: Value(s.avgMovingSpeedKmh),
         pointsCount: Value(s.pointsUsed),
+        pauses: Value(s.pauses),
+        pauseS: Value(s.pauseS),
+        unloads: Value(s.unloads),
+        unloadS: Value(s.unloadS),
+        unloadDistanceM: Value(s.unloadDistanceM),
         segmentsJson: Value(jsonEncode(s.segments.map((x) => x.toJson()).toList())),
       );
 }

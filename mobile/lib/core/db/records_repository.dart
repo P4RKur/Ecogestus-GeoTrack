@@ -100,7 +100,8 @@ class RecordsRepository {
         ..orderBy([(p) => OrderingTerm.asc(p.position)]))
       .watch();
 
+  /// Versão do formulário do registo (o do percurso numera-se à parte: FormVersions.form).
   Future<FormVersion?> formVersion(String projectUuid, int version) => (_db.select(_db.formVersions)
-        ..where((f) => f.projectUuid.equals(projectUuid) & f.version.equals(version)))
+        ..where((f) => f.projectUuid.equals(projectUuid) & f.form.equals('record') & f.version.equals(version)))
       .getSingleOrNull();
 }

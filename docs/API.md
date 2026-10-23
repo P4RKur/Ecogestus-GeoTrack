@@ -110,8 +110,18 @@ Idempotente por `uuid`.
 ```json
 { "uuid": "…", "project_uuid": "…", "device_id": "…",
   "started_at": "2026-10-02T08:00:00Z", "ended_at": "2026-10-02T12:10:00Z",
-  "points": [ { "t": "2026-10-02T08:00:04Z", "lat": 16.886, "lng": -24.988, "acc": 6, "alt": 32, "speed": 1.3 } ] }
+  "points": [ { "t": "2026-10-02T08:00:04Z", "lat": 16.886, "lng": -24.988, "acc": 6, "alt": 32, "speed": 1.3 } ],
+  "form_version": 1,
+  "form_data": { "viatura": "12-AB-34" },
+  "events": [
+    { "type": "pause",  "started_at": "2026-10-02T10:00:00Z", "ended_at": "2026-10-02T10:15:00Z", "lat": 32.80, "lng": -17.04,
+      "end_lat": 32.80, "end_lng": -17.04 },
+    { "type": "unload", "started_at": "2026-10-02T11:00:00Z", "ended_at": "2026-10-02T11:40:00Z", "lat": 32.81, "lng": -17.03,
+      "end_lat": 32.81, "end_lng": -17.03 } ] }
 ```
+
+`form_version`/`form_data`: respostas ao formulário do percurso (só se o projeto o tiver). `events`: pausas e
+descargas marcadas na app; `ended_at` em falta = fecha no fim do percurso.
 
 | Código | `status` | Significado |
 |---|---|---|

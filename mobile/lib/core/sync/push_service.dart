@@ -114,8 +114,13 @@ class PushService {
 
     for (final t in tracks) {
       final points = await repo.points(t.uuid);
+      final events = await repo.events(t.uuid);
       try {
         final res = await _api.pushTrack({
+          // formulário do percurso e pausas/descargas (docs/PERCURSOS.md)
+          if (t.formDataJson != null) 'form_version': t.formVersion,
+          if (t.formDataJson != null) 'form_data': jsonDecode(t.formDataJson!),
+          'events': [for (final e in events) TracksRepository.eventJson(e)],
           'uuid': t.uuid,
           'project_uuid': t.projectUuid,
           'device_id': deviceId,

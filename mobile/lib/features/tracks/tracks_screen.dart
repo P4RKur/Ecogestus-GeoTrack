@@ -10,7 +10,11 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/auth/permissions.dart';
 import '../../core/db/app_database.dart';
+import '../../core/db/tracks_repository.dart';
+import '../../core/forms/form_schema.dart';
+import '../../core/tracking/track_analyzer.dart';
 import '../../core/tracking/tracking_controller.dart';
+import 'track_form_screen.dart';
 import 'track_format.dart';
 import 'track_map.dart';
 
@@ -84,7 +88,28 @@ class _StartPanel extends ConsumerWidget {
 
     Future<void> start() async {
       final user = ref.read(authProvider).value!.user;
-      final error = await ref.read(trackingProvider.notifier).start(projectUuid: projectUuid, userUuid: user.uuid);
+
+      // Formulário do percurso (se o projeto o tiver): só começa a gravar depois de respondido.
+      TrackFormResult? answers;
+      final form = await ref.read(databaseProvider).currentTrackForm(projectUuid);
+      if (form != null) {
+        final schema = FormSchema.fromJson(decodeJson(form.schemaJson));
+        if (schema.fields.isNotEmpty) {
+          if (!context.mounted) return;
+          answers = await Navigator.of(context).push<TrackFormResult>(
+            MaterialPageRoute(builder: (_) => TrackFormScreen(schema: schema, version: form.version, uuid: form.uuid)),
+          );
+          if (answers == null) return; // voltou atrás: não inicia
+        }
+      }
+
+      final error = await ref.read(trackingProvider.notifier).start(
+            projectUuid: projectUuid,
+            userUuid: user.uuid,
+            formVersion: answers?.version,
+            formVersionUuid: answers?.uuid,
+            formData: answers?.data,
+          );
       if (error != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
       }
@@ -95,6 +120,8 @@ class _StartPanel extends ConsumerWidget {
       const SizedBox(height: 6),
       Text(
         'Grava a rota, o tempo, a distância e as paragens. Continua a gravar com o ecrã desligado e enquanto faz registos. '
+        'Durante o percurso pode marcar pausas e descargas, que ficam fora das contas do circuito. '
+        '${project?.trackFormVersionUuid != null ? 'Antes de começar, responde às perguntas do percurso. ' : ''}'
         'Funciona sem Internet.',
         style: t.bodyMedium,
       ),
@@ -175,12 +202,20 @@ class _LivePanelState extends ConsumerState<_LivePanel> {
     super.dispose();
   }
 
+  Future<void> _startEvent(String type) async {
+    final error = await ref.read(trackingProvider.notifier).startEvent(type);
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
   Future<void> _finish() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Finalizar o percurso?'),
-        content: const Text('O percurso fica guardado no telemóvel e é enviado para o servidor quando houver rede.'),
+        content: Text('${widget.state.isPaused ? 'A pausa termina agora. ' : widget.state.isUnloading ? 'A descarga termina agora. ' : ''}'
+            'O percurso fica guardado no telemóvel e é enviado para o servidor quando houver rede.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Continuar a gravar')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Finalizar')),
@@ -200,7 +235,10 @@ class _LivePanelState extends ConsumerState<_LivePanel> {
   Widget build(BuildContext context) {
     final s = widget.state;
     final stats = s.stats;
-    final samples = ref.read(trackingProvider.notifier).samples;
+    final controller = ref.read(trackingProvider.notifier);
+    final samples = controller.samples;
+    final events = [for (final e in controller.events) TracksRepository.eventInputOf(e)];
+    final event = s.event;
     final points = [for (final p in samples) LatLng(p.lat, p.lng)];
     final elapsed = DateTime.now().difference(s.track!.startedAt);
     final current = stats.current;
@@ -215,18 +253,29 @@ class _LivePanelState extends ConsumerState<_LivePanel> {
       });
     }
 
-    final status = current == null
-        ? 'A aguardar GPS…'
-        : current.moving
-            ? 'Em movimento'
-            : 'Parado desde ${formatTime(DateTime.fromMillisecondsSinceEpoch(current.start * 1000))}';
+    final status = s.isPaused
+        ? 'Em pausa'
+        : s.isUnloading
+            ? 'Em descarga'
+            : current == null || current.isPause || current.isUnload
+                ? 'A aguardar GPS…'
+                : current.moving
+                    ? 'Em movimento'
+                    : 'Parado desde ${formatTime(DateTime.fromMillisecondsSinceEpoch(current.start * 1000))}';
 
     return Column(children: [
       Expanded(
         child: Stack(children: [
           Listener(
             onPointerDown: (_) => _follow = false,
-            child: TrackMap(points: points, segments: stats.segments, samples: samples, controller: _map, live: true),
+            child: TrackMap(
+              points: points,
+              segments: stats.segments,
+              samples: samples,
+              events: events,
+              controller: _map,
+              live: true,
+            ),
           ),
           Positioned(
             top: 12,
@@ -240,7 +289,11 @@ class _LivePanelState extends ConsumerState<_LivePanel> {
                   const Icon(Icons.fiber_manual_record, color: Color(0xFFFF5252), size: 14),
                   const SizedBox(width: 6),
                   Text(
-                    s.lastAccuracy == null ? 'A gravar · a procurar GPS' : 'A gravar · GPS ±${s.lastAccuracy!.toStringAsFixed(0)} m',
+                    s.isPaused
+                        ? 'Em pausa · GPS desligado'
+                        : s.lastAccuracy == null
+                            ? 'A gravar · a procurar GPS'
+                            : '${s.isUnloading ? 'Descarga' : 'A gravar'} · GPS ±${s.lastAccuracy!.toStringAsFixed(0)} m',
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                   ),
                 ]),
@@ -277,8 +330,83 @@ class _LivePanelState extends ConsumerState<_LivePanel> {
             const SizedBox(width: 10),
             _Stat(label: 'Estado', value: status, small: true),
           ]),
+          if (stats.pauses > 0 || stats.unloads > 0) ...[
+            const SizedBox(height: 6),
+            Text(
+              [
+                if (stats.pauses > 0) '${stats.pauses} pausa(s) · ${formatDuration(stats.pauseS)}',
+                if (stats.unloads > 0)
+                  '${stats.unloads} descarga(s) · ${formatDuration(stats.unloadS)} · ${formatDistance(stats.unloadDistanceM)}',
+              ].join('   ·   '),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ]),
       ),
+      // Pausa / descarga a decorrer: faixa com a hora e o botão para terminar
+      if (event != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Material(
+            color: (s.isPaused ? kPauseColor : kUnloadColor).withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+              child: Row(children: [
+                Icon(s.isPaused ? Icons.pause_circle : Icons.local_shipping, color: s.isPaused ? kPauseColor : kUnloadColor, size: 30),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(s.isPaused ? 'Em pausa' : 'Em descarga', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Text(
+                      'Desde as ${formatTime(event.startedAt)} · ${formatClock(DateTime.now().difference(event.startedAt))}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ]),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: s.isPaused ? kPauseColor : kUnloadColor,
+                    minimumSize: const Size(0, 52),
+                  ),
+                  onPressed: s.busy ? null : () => ref.read(trackingProvider.notifier).endEvent(),
+                  child: Text(s.isPaused ? 'TERMINAR PAUSA' : 'TERMINAR DESCARGA', style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ]),
+            ),
+          ),
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 52),
+                  foregroundColor: kPauseColor,
+                  side: const BorderSide(color: kPauseColor, width: 1.5),
+                ),
+                onPressed: s.busy ? null : () => _startEvent(TrackEventInput.pause),
+                icon: const Icon(Icons.pause_rounded),
+                label: const Text('PAUSA', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 52),
+                  foregroundColor: kUnloadColor,
+                  side: const BorderSide(color: kUnloadColor, width: 1.5),
+                ),
+                onPressed: s.busy ? null : () => _startEvent(TrackEventInput.unload),
+                icon: const Icon(Icons.local_shipping_outlined),
+                label: const Text('DESCARGA', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ]),
+        ),
       SafeArea(
         top: false,
         child: Padding(

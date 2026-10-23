@@ -8,12 +8,12 @@ export 'tables.dart';
 part 'app_database.g.dart';
 
 /// Base de dados local: fonte de verdade da UI. A UI nunca espera pela rede.
-@DriftDatabase(tables: [Projects, FormVersions, Records, Photos, SyncCursors, KeyValues, Tracks, TrackPoints])
+@DriftDatabase(tables: [Projects, FormVersions, Records, Photos, SyncCursors, KeyValues, Tracks, TrackPoints, TrackEvents])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'geotrack'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -27,6 +27,16 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(tracks);
             await m.createTable(trackPoints);
             await _createTrackIndexes();
+          }
+          // v3: formulário do percurso, pausas e descargas
+          if (from < 3) {
+            await m.addColumn(projects, projects.trackFormVersionUuid);
+            await m.addColumn(formVersions, formVersions.form);
+            for (final c in [tracks.pauses, tracks.pauseS, tracks.unloads, tracks.unloadS, tracks.unloadDistanceM,
+                tracks.formVersion, tracks.formVersionUuid, tracks.formDataJson]) {
+              await m.addColumn(tracks, c);
+            }
+            await m.createTable(trackEvents);
           }
         },
         beforeOpen: (details) async {
@@ -49,6 +59,13 @@ class AppDatabase extends _$AppDatabase {
     final project = await (select(projects)..where((p) => p.uuid.equals(projectUuid))).getSingleOrNull();
     if (project?.formVersionUuid == null) return null;
     return (select(formVersions)..where((f) => f.uuid.equals(project!.formVersionUuid!))).getSingleOrNull();
+  }
+
+  /// Formulário a preencher ao iniciar um percurso neste projeto (null = sem formulário).
+  Future<FormVersion?> currentTrackForm(String projectUuid) async {
+    final project = await (select(projects)..where((p) => p.uuid.equals(projectUuid))).getSingleOrNull();
+    if (project?.trackFormVersionUuid == null) return null;
+    return (select(formVersions)..where((f) => f.uuid.equals(project!.trackFormVersionUuid!))).getSingleOrNull();
   }
 
   Future<List<String>> knownFormUuids() => select(formVersions).map((f) => f.uuid).get();

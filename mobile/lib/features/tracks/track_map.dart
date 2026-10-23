@@ -9,16 +9,25 @@ import '../../core/tracking/route_arrows.dart';
 import '../../core/tracking/track_analyzer.dart';
 import '../../core/config.dart';
 
-/// Rota de um percurso: linha, setas de direção, início, fim/posição atual e paragens.
+/// Cores das pausas e descargas (iguais às do painel).
+const kPauseColor = Color(0xFF2563EB);
+const kUnloadColor = Color(0xFF7C3AED);
+
+/// Rota de um percurso: linha, setas de direção, início, fim/posição atual e paragens; com pausas e
+/// descargas, o circuito parte-se nelas, a descarga fica a roxo tracejado e a pausa marcada a azul.
 class TrackMap extends StatelessWidget {
   const TrackMap({
     super.key,
     required this.points,
     required this.segments,
     this.samples = const [],
+    this.events = const [],
     this.controller,
     this.live = false,
   });
+
+  /// Pausas e descargas (uma a decorrer termina "agora").
+  final List<TrackEventInput> events;
 
   final List<LatLng> points;
   final List<TrackSegmentResult> segments;
@@ -34,8 +43,9 @@ class TrackMap extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final center = points.isNotEmpty ? points.last : const LatLng(32.80, -17.04); // São Vicente (Madeira)
-    final stops = segments.where((s) => !s.moving && s.lat != null);
+    final stops = segments.where((s) => s.stopped && s.lat != null);
     final arrows = RouteArrows.along(RouteArrows.movingRuns(samples, segments));
+    final parts = _split();
 
     return FlutterMap(
       mapController: controller,
@@ -57,7 +67,15 @@ class TrackMap extends StatelessWidget {
         ),
         if (points.length > 1)
           PolylineLayer(polylines: [
-            Polyline(points: points, strokeWidth: 6, color: AppTheme.brand, borderStrokeWidth: 2, borderColor: Colors.white),
+            for (final line in parts.circuit)
+              Polyline(points: line, strokeWidth: 6, color: AppTheme.brand, borderStrokeWidth: 2, borderColor: Colors.white),
+            for (final line in parts.unloads)
+              Polyline(
+                points: line,
+                strokeWidth: 5,
+                color: kUnloadColor,
+                pattern: StrokePattern.dashed(segments: const [12, 8]),
+              ),
           ]),
         if (arrows.isNotEmpty) _ArrowLayer(arrows),
         CircleLayer(circles: [
@@ -80,9 +98,58 @@ class TrackMap extends StatelessWidget {
               borderStrokeWidth: 3,
             ),
         ]),
+        if (parts.pauses.isNotEmpty)
+          MarkerLayer(markers: [
+            for (final p in parts.pauses)
+              Marker(
+                point: p,
+                width: 22,
+                height: 22,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: kPauseColor,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text('II', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                ),
+              ),
+          ]),
         const SimpleAttributionWidget(source: Text(AppConfig.tilesAttribution)),
       ],
     );
+  }
+
+  /// Circuito (partido nas pausas e descargas), trajetos de descarga e locais das pausas.
+  ({List<List<LatLng>> circuit, List<List<LatLng>> unloads, List<LatLng> pauses}) _split() {
+    if (events.isEmpty || samples.isEmpty) return (circuit: [points], unloads: const [], pauses: const []);
+    final circuit = <List<LatLng>>[];
+    final unloads = <List<LatLng>>[];
+    var piece = <LatLng>[];
+    var i = 0;
+    final sorted = [...events]..sort((a, b) => a.start.compareTo(b.start));
+    for (final e in sorted) {
+      for (; i < samples.length && samples[i].t < e.start; i++) {
+        piece.add(LatLng(samples[i].lat, samples[i].lng));
+      }
+      if (piece.length > 1) circuit.add(piece);
+      piece = [];
+      final inside = <LatLng>[];
+      for (; i < samples.length && samples[i].t <= e.end; i++) {
+        inside.add(LatLng(samples[i].lat, samples[i].lng));
+      }
+      if (e.type == TrackEventInput.unload && inside.length > 1) unloads.add(inside);
+    }
+    for (; i < samples.length; i++) {
+      piece.add(LatLng(samples[i].lat, samples[i].lng));
+    }
+    if (piece.length > 1) circuit.add(piece);
+    final pauses = [
+      for (final e in sorted)
+        if (e.type == TrackEventInput.pause && e.lat != null && e.lng != null) LatLng(e.lat!, e.lng!),
+    ];
+    return (circuit: circuit, unloads: unloads, pauses: pauses);
   }
 }
 
