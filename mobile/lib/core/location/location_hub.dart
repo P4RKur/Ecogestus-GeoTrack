@@ -28,6 +28,10 @@ class LocationHub {
 
   Stream<Position> get positions => _out.stream;
 
+  /// Última posição recebida (ponto azul "estou aqui", botão "a minha localização").
+  Position? get last => _last;
+  Position? _last;
+
   bool get isTracking => _active == LocationDemand.tracking;
 
   Future<GpsAvailability> ensurePermission() async {
@@ -66,7 +70,10 @@ class LocationHub {
     if (want == null) return;
 
     _sub = Geolocator.getPositionStream(locationSettings: _settings(want)).listen(
-      _out.add,
+      (p) {
+        _last = p;
+        _out.add(p);
+      },
       onError: (Object e) {
         // Serviço de localização desligado a meio, etc.: os ouvintes decidem o que mostrar.
         _out.addError(e);

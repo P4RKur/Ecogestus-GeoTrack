@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../core/tracking/route_arrows.dart';
 import '../../core/tracking/track_analyzer.dart';
 import '../../core/config.dart';
+import '../../shared/widgets/my_location.dart';
 
 /// Cores das pausas e descargas (iguais às do painel).
 const kPauseColor = Color(0xFF2563EB);
@@ -89,15 +90,11 @@ class TrackMap extends StatelessWidget {
             ),
           if (points.isNotEmpty)
             CircleMarker(point: points.first, radius: 8, color: AppTheme.ok, borderColor: Colors.white, borderStrokeWidth: 3),
-          if (points.length > 1)
-            CircleMarker(
-              point: points.last,
-              radius: live ? 10 : 8,
-              color: live ? const Color(0xFF1565C0) : const Color(0xFF14231C),
-              borderColor: Colors.white,
-              borderStrokeWidth: 3,
-            ),
+          // em direto, o fim da linha é o ponto azul "estou aqui" (MyLocationLayer)
+          if (points.length > 1 && !live)
+            CircleMarker(point: points.last, radius: 8, color: const Color(0xFF14231C), borderColor: Colors.white, borderStrokeWidth: 3),
         ]),
+        const MyLocationLayer(),
         if (parts.pauses.isNotEmpty)
           MarkerLayer(markers: [
             for (final p in parts.pauses)

@@ -14,6 +14,7 @@ import '../../core/db/tracks_repository.dart';
 import '../../core/forms/form_schema.dart';
 import '../../core/tracking/track_analyzer.dart';
 import '../../core/tracking/tracking_controller.dart';
+import '../../shared/widgets/my_location.dart';
 import 'track_form_screen.dart';
 import 'track_format.dart';
 import 'track_map.dart';
@@ -300,18 +301,17 @@ class _LivePanelState extends ConsumerState<_LivePanel> {
               ),
             ),
           ),
+          // centra no ponto azul e volta a seguir a posição
           if (!_follow)
             Positioned(
               right: 12,
               bottom: 12,
-              child: FloatingActionButton.small(
-                heroTag: 'follow',
-                tooltip: 'Centrar na posição atual',
-                onPressed: () => setState(() {
+              child: MyLocationButton(
+                controller: _map,
+                onCentered: () => setState(() {
                   _follow = true;
                   _lastCount = 0;
                 }),
-                child: const Icon(Icons.my_location),
               ),
             ),
         ]),

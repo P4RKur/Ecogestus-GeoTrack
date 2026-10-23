@@ -28,6 +28,9 @@ class FakeHub implements LocationHub {
   bool get isTracking => demands.containsValue(LocationDemand.tracking);
 
   @override
+  Position? get last => null;
+
+  @override
   Future<GpsAvailability> ensurePermission() async => availability;
 
   @override

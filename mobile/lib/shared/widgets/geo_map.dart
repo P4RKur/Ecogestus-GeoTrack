@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../core/config.dart';
+import 'my_location.dart';
 
 /// Mapa base. Sem Internet os mosaicos não carregam, mas os pontos continuam
 /// visíveis sobre fundo neutro (mosaicos offline: Fase 2, ver ARQUITETURA §5).
@@ -16,6 +17,7 @@ class GeoMap extends StatelessWidget {
     this.children = const [],
     this.onTap,
     this.controller,
+    this.showMyLocation = true,
   });
 
   final LatLng center;
@@ -23,6 +25,9 @@ class GeoMap extends StatelessWidget {
   final List<Widget> children;
   final void Function(LatLng)? onTap;
   final MapController? controller;
+
+  /// Ponto azul com a posição atual do técnico.
+  final bool showMyLocation;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +47,7 @@ class GeoMap extends StatelessWidget {
           userAgentPackageName: 'com.ecogestus.geotrack',
           maxNativeZoom: 19,
         ),
+        if (showMyLocation) const MyLocationLayer(),
         ...children,
         const SimpleAttributionWidget(source: Text(AppConfig.tilesAttribution)),
       ],
