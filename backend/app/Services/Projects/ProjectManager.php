@@ -94,6 +94,127 @@ class ProjectManager
         return $copy;
     }
 
+    /**
+     * Substitui as perguntas de um formulário do projeto pelas do mesmo formulário de outro projeto.
+     *
+     * Só quando o formulário pode ser editado (rascunho, ou desbloqueado pelo responsável): fica à espera
+     * de "Publicar" como qualquer outra alteração. Perguntas que ainda não foram publicadas são apagadas;
+     * as publicadas (podem ter respostas) nunca se apagam: com a mesma chave e tipo são atualizadas (as
+     * opções antigas que deixarem de existir ficam ocultas), as restantes são desativadas. Uma pergunta
+     * copiada cuja chave já está publicada com outro tipo recebe uma chave nova (e as condições que a
+     * referem são atualizadas).
+     *
+     * @return array{copied: int, updated: int, deactivated: int, deleted: int}
+     */
+    public function replaceFormFrom(Project $target, Project $source, User $by, FormKind $kind = FormKind::Record): array
+    {
+        if ($target->is($source)) {
+            throw new ProjectRuleException('Escolha outro projeto.');
+        }
+        if (! $this->canEditForm($target, $by, $kind)) {
+            throw new ProjectRuleException(ucfirst($kind->noun()).' está bloqueado: não pode ser substituído.');
+        }
+        $incoming = $this->fieldsOf($source, $kind);
+        if ($incoming === []) {
+            throw new ProjectRuleException("O projeto \"{$source->name}\" não tem {$kind->noun()} com perguntas.");
+        }
+
+        return DB::transaction(function () use ($target, $source, $by, $kind, $incoming) {
+            $existing = $target->formFieldsOf($kind)->get()->keyBy('field_key');
+            $published = $existing->filter(fn (ProjectFormField $f) => $this->isFieldPublished($f));
+            $stats = ['copied' => 0, 'updated' => 0, 'deactivated' => 0, 'deleted' => 0];
+
+            // 1. chaves: uma chave publicada com outro tipo não pode ser reutilizada → chave nova
+            $taken = $existing->keys()->all();
+            $rename = [];
+            foreach ($incoming as $f) {
+                $old = $published->get($f['field_key']);
+                if ($old && $old->type->value !== $f['type']) {
+                    $base = $f['field_key'];
+                    $key = $base.'_2';
+                    for ($i = 3; in_array($key, $taken, true) || collect($incoming)->contains('field_key', $key); $i++) {
+                        $key = "{$base}_{$i}";
+                    }
+                    $rename[$base] = $key;
+                    $taken[] = $key;
+                }
+            }
+            $incoming = array_map(fn ($f) => [
+                ...$f,
+                'field_key' => $rename[$f['field_key']] ?? $f['field_key'],
+                'conditional_logic' => $this->renameInLogic($f['conditional_logic'], $rename),
+            ], $incoming);
+            $incomingKeys = array_column($incoming, 'field_key');
+
+            // 2. o que já lá estava e não vem na cópia: apagar (não publicado) ou desativar (publicado)
+            foreach ($existing as $key => $f) {
+                if (in_array($key, $incomingKeys, true)) {
+                    continue;
+                }
+                if ($published->has($key)) {
+                    $f->update(['active' => false]);
+                    $stats['deactivated']++;
+                } else {
+                    $f->delete();
+                    $stats['deleted']++;
+                }
+            }
+
+            // 3. perguntas copiadas, pela ordem do projeto de origem
+            foreach (array_values($incoming) as $i => $f) {
+                $f['order'] = ($i + 1) * 10;
+                $current = $existing->get($f['field_key']);
+                if ($current) {
+                    if ($published->has($f['field_key'])) {
+                        $f['options'] = $this->keepPublishedOptions($current->options, $f['options']);
+                    }
+                    $current->update(collect($f)->except(['form', 'field_key'])->all());
+                    $stats['updated']++;
+                } else {
+                    $target->formFieldsOf($kind)->create(['form' => $kind] + $f);
+                    $stats['copied']++;
+                }
+            }
+
+            AuditLogger::log('form.replaced', $target, changes: [
+                'form' => $kind->value, 'from_project' => $source->uuid, 'renamed' => $rename, ...$stats,
+            ], user: $by);
+
+            return $stats;
+        });
+    }
+
+    /** Opções publicadas que a cópia não traz ficam ocultas (respostas antigas continuam legíveis). */
+    private function keepPublishedOptions(?array $old, ?array $new): ?array
+    {
+        if ($old === null) {
+            return $new;
+        }
+        $values = array_map('strval', array_column($new ?? [], 'value'));
+        foreach ($old as $o) {
+            if (! in_array((string) $o['value'], $values, true)) {
+                $new[] = ['value' => (string) $o['value'], 'label' => $o['label'], 'hidden' => true];
+            }
+        }
+
+        return $new;
+    }
+
+    /** Atualiza as referências a perguntas renomeadas numa condição ("mostrar se…"). */
+    private function renameInLogic(?array $logic, array $rename): ?array
+    {
+        if ($logic === null || $rename === []) {
+            return $logic;
+        }
+        array_walk_recursive($logic, function (&$value, $key) use ($rename) {
+            if ($key === 'field' && is_string($value) && isset($rename[$value])) {
+                $value = $rename[$value];
+            }
+        });
+
+        return $logic;
+    }
+
     /** Campos de um formulário de um projeto prontos para recriar noutro (sem ids). */
     private function fieldsOf(Project $project, FormKind $kind): array
     {

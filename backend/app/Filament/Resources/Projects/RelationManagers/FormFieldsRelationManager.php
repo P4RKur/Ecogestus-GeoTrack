@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Projects\RelationManagers;
 
 use App\Enums\FieldType;
 use App\Enums\FormKind;
+use App\Enums\ProjectStatus;
 use App\Exceptions\ProjectRuleException;
 use App\Models\Project;
 use App\Models\ProjectFormField;
@@ -417,6 +418,47 @@ class FormFieldsRelationManager extends RelationManager
                     ->createAnotherAction(fn (Action $action) => $action->label('Criar e adicionar nova'))
                     ->visible($editable)
                     ->mutateDataUsing(fn (array $data) => $this->toModel($data, null)),
+                // Substituir todas as perguntas pelas do mesmo formulário de outro projeto.
+                Action::make('replaceFrom')
+                    ->label('Copiar de outro projeto')
+                    ->icon('heroicon-o-document-duplicate')
+                    ->color('gray')
+                    ->visible($editable)
+                    ->modalHeading(fn () => 'Substituir '.static::$formKind->noun().' pelo de outro projeto')
+                    ->modalDescription(fn () => $this->project()->status === ProjectStatus::Draft
+                        ? 'As perguntas atuais são substituídas pelas do projeto escolhido. Depois pode editá-las.'
+                        : 'As perguntas atuais são substituídas pelas do projeto escolhido. As que já foram publicadas não se '
+                            .'apagam: ficam desativadas (as respostas antigas mantêm-se). As alterações só chegam à app depois '
+                            .'de "Publicar nova versão".')
+                    ->modalSubmitActionLabel('Substituir')
+                    ->schema([
+                        Select::make('source')
+                            ->label('Copiar de')
+                            ->required()
+                            ->searchable()
+                            ->options(fn () => Project::query()
+                                ->whereKeyNot($this->project()->getKey())
+                                ->whereHas(static::$formKind === FormKind::Track ? 'trackFormFields' : 'formFields')
+                                ->orderByRaw('archived_at is not null')->orderByDesc('created_at')
+                                ->pluck('name', 'id'))
+                            ->helperText(fn () => 'Só aparecem projetos com '.static::$formKind->noun().' preenchido.'),
+                    ])
+                    ->action(function (array $data) {
+                        $project = $this->project();
+                        $source = Project::findOrFail($data['source']);
+                        $stats = [];
+                        $this->guard(function () use ($project, $source, &$stats) {
+                            $stats = $this->manager()->replaceFormFrom($project, $source, auth()->user(), static::$formKind);
+                        });
+                        Notification::make()->success()
+                            ->title('Perguntas copiadas de "'.$source->name.'".')
+                            ->body(collect([
+                                $stats['copied'] + $stats['updated'] ? ($stats['copied'] + $stats['updated']).' pergunta(s) copiada(s)' : null,
+                                $stats['deactivated'] ? $stats['deactivated'].' já publicada(s) desativada(s)' : null,
+                                $stats['deleted'] ? $stats['deleted'].' removida(s)' : null,
+                            ])->filter()->implode(' · '))
+                            ->send();
+                    }),
                 // Mudar uma secção inteira de sítio (as perguntas vão com ela, pela mesma ordem).
                 Action::make('moveSection')
                     ->label('Mover secção')

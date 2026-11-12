@@ -113,3 +113,16 @@ carregar em "Iniciar percurso" (ex.: matrícula da viatura, circuito, equipa). S
   formulário do percurso") sem desbloquear — não há respostas antigas a proteger.
 - As versões e as chaves das perguntas numeram-se à parte das do registo (`project_form_fields.form` /
   `project_form_versions.form` = `record` | `track`).
+
+## 6. Copiar o formulário de outro projeto
+
+No separador **Formulário** (ou **Formulário do percurso**) de um projeto, "Copiar de outro projeto" substitui
+todas as perguntas desse formulário pelas do mesmo formulário de outro projeto (pela mesma ordem, com opções,
+configuração, valores por omissão e condições).
+
+- Só aparece quando o formulário pode ser editado: em rascunho, ou desbloqueado pelo responsável (§2).
+- Rascunho: fica uma cópia exata. Depois de ativo, as regras de §2 mantêm-se: perguntas já publicadas não se
+  apagam — com a mesma chave e tipo são atualizadas (opções antigas que desapareçam ficam ocultas), as restantes
+  ficam desativadas; uma pergunta copiada cuja chave já foi publicada com outro tipo recebe uma chave nova.
+- Como qualquer alteração, só chega à app depois de "Publicar nova versão". Fica na auditoria (`form.replaced`).
+
