@@ -22,7 +22,12 @@ class PhotoController extends Controller
                 'max:'.config('geotrack.photos.max_upload_kb')],
         ]);
 
-        $photo = Photo::with('record', 'project')->where('uuid', $uuid)->first();
+        // Também aceita fotos de registos (ou fotos) apagados entretanto no painel: o ficheiro fica guardado,
+        // nada se perde se o registo for restaurado, e o telemóvel deixa de o reenviar em ciclo.
+        $photo = Photo::withTrashed()
+            ->with(['record' => fn ($q) => $q->withTrashed(), 'project'])
+            ->where('uuid', $uuid)
+            ->first();
 
         if (! $photo) {
             // O registo ainda não foi sincronizado: o cliente deve fazer push primeiro.

@@ -12,6 +12,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -35,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::shouldBeStrict(! $this->app->isProduction());
 
+        // Sessão da app expira só após N dias sem uso: cada pedido atualiza last_used_at (renovação automática).
+        Sanctum::authenticateAccessTokensUsing(fn (PersonalAccessToken $token, bool $isValid) => $isValid
+            && ($token->last_used_at ?? $token->created_at)?->gt(now()->subDays(config('geotrack.token_idle_days'))));
+
         // Datas guardadas em UTC; o painel mostra-as na hora da sede (configurável).
         FilamentTimezone::set(config('geotrack.display_timezone'));
 
@@ -54,8 +60,10 @@ class AppServiceProvider extends ServiceProvider
             Js::make('track-ends', resource_path('js/geotrack/track-ends.js')), // início e fim dos percursos
         ], package: 'geotrack');
 
-        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(10)->by(
-            strtolower((string) $request->input('email')).'|'.$request->ip()
-        ));
+        // 10/min por email+IP e, mudando de IP, 30/hora por email.
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(10)->by(strtolower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perHour(30)->by('email:'.strtolower((string) $request->input('email'))),
+        ]);
     }
 }

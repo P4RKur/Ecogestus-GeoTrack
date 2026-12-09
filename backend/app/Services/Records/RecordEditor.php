@@ -19,7 +19,11 @@ class RecordEditor
 {
     public function __construct(private FormDataValidator $validator) {}
 
-    public function updateAnswers(Record $record, array $input, User $by): void
+    /**
+     * @param  int|null  $expectedVersion  versão que o admin tinha à frente quando abriu o formulário. Se entretanto
+     *                                     chegou outra alteração (ex.: sync do técnico), recusa em vez de a apagar sem rasto.
+     */
+    public function updateAnswers(Record $record, array $input, User $by, ?int $expectedVersion = null): void
     {
         $result = $this->validator->validate($record->formVersion, $input, $record->status === 'complete');
 
@@ -27,7 +31,19 @@ class RecordEditor
             throw new ProjectRuleException('Respostas inválidas: '.implode(', ', array_keys($result['errors'])).'.');
         }
 
-        DB::transaction(function () use ($record, $result, $by) {
+        $expectedVersion ??= $record->version;
+
+        DB::transaction(function () use ($record, $result, $by, $expectedVersion) {
+            $current = Record::withTrashed()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($current->version !== $expectedVersion) {
+                throw new ProjectRuleException(
+                    'O registo foi alterado entretanto (agora está na versão '.$current->version.'). '
+                    .'Feche e volte a abrir para editar os dados atuais.'
+                );
+            }
+
+            $record->setRawAttributes($current->getAttributes(), true);
             $before = $record->form_data;
             $this->snapshot($record);
             $record->form_data = $result['data'];

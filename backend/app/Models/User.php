@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class User extends Authenticatable implements FilamentUser
 {
@@ -56,6 +57,31 @@ class User extends Authenticatable implements FilamentUser
     public function uniqueIds(): array
     {
         return ['uuid'];
+    }
+
+    /**
+     * Sessões das apps (tokens Sanctum) terminam quando a palavra-passe muda — por qualquer via: app, painel,
+     * email de recuperação ou administrador — e quando a conta é desativada. Quem muda a própria palavra-passe
+     * na app mantém a sessão desse telemóvel. Os dados por enviar ficam no telemóvel até novo login (docs/API.md).
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (User $user) {
+            $deactivated = $user->wasChanged('is_active') && ! $user->is_active;
+
+            if (! $deactivated && ! $user->wasChanged('password')) {
+                return;
+            }
+
+            $tokens = $user->tokens();
+            $current = request()->user()?->is($user) ? request()->user()->currentAccessToken() : null;
+
+            if (! $deactivated && $current instanceof PersonalAccessToken) {
+                $tokens->whereKeyNot($current->getKey());
+            }
+
+            $tokens->delete();
+        });
     }
 
     public function projects(): BelongsToMany

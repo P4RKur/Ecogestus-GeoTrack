@@ -10,6 +10,7 @@ use App\Models\TrackEvent;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Forms\FormDataValidator;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -63,7 +64,19 @@ class TrackUploadService
         $result = $this->analyzer->analyzeWithEvents($points->all(), $events);
         [$form, $answers] = $this->answers($project, $data);
 
-        $track = DB::transaction(function () use ($user, $project, $data, $deviceId, $points, $result, $startedAt, $endedAt, $events, $form, $answers) {
+        try {
+            $track = $this->insert($user, $project, $data, $deviceId, $points, $result, $startedAt, $endedAt, $events, $form, $answers);
+        } catch (UniqueConstraintViolationException) {
+            // O mesmo percurso chegou duas vezes ao mesmo tempo: o outro pedido gravou-o; responde como reenvio.
+            return $this->store($user, $data, $deviceId);
+        }
+
+        return ['uuid' => $track->uuid, 'status' => 'created', 'stats' => $this->stats($track)];
+    }
+
+    private function insert(User $user, Project $project, array $data, ?string $deviceId, $points, array $result, Carbon $startedAt, Carbon $endedAt, array $events, $form, $answers): Track
+    {
+        return DB::transaction(function () use ($user, $project, $data, $deviceId, $points, $result, $startedAt, $endedAt, $events, $form, $answers) {
             $track = Track::create([
                 'uuid' => $data['uuid'],
                 'project_id' => $project->id,
@@ -113,8 +126,6 @@ class TrackUploadService
 
             return $track;
         });
-
-        return ['uuid' => $track->uuid, 'status' => 'created', 'stats' => $this->stats($track)];
     }
 
     /**

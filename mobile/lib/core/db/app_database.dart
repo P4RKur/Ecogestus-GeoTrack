@@ -32,9 +32,13 @@ class AppDatabase extends _$AppDatabase {
           if (from < 3) {
             await m.addColumn(projects, projects.trackFormVersionUuid);
             await m.addColumn(formVersions, formVersions.form);
-            for (final c in [tracks.pauses, tracks.pauseS, tracks.unloads, tracks.unloadS, tracks.unloadDistanceM,
-                tracks.formVersion, tracks.formVersionUuid, tracks.formDataJson]) {
-              await m.addColumn(tracks, c);
+            // Vindo da v1, a tabela `tracks` acabou de ser criada acima já com estas colunas: voltar a
+            // adicioná-las dava "duplicate column" e a app não abria depois da atualização.
+            if (from >= 2) {
+              for (final c in [tracks.pauses, tracks.pauseS, tracks.unloads, tracks.unloadS, tracks.unloadDistanceM,
+                  tracks.formVersion, tracks.formVersionUuid, tracks.formDataJson]) {
+                await m.addColumn(tracks, c);
+              }
             }
             await m.createTable(trackEvents);
           }

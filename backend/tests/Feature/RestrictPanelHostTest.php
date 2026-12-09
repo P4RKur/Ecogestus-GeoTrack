@@ -23,4 +23,14 @@ class RestrictPanelHostTest extends TestCase
         $this->get('http://exemplo.trycloudflare.com/admin/login')->assertNotFound();
         $this->get('http://exemplo.trycloudflare.com/api/v1/ping')->assertOk();
     }
+
+    public function test_forged_forwarded_host_does_not_open_the_panel(): void
+    {
+        config(['geotrack.panel_hosts' => 'localhost']);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->withHeader('X-Forwarded-Host', 'localhost')
+            ->get('http://exemplo.trycloudflare.com/admin/login')
+            ->assertNotFound();
+    }
 }

@@ -51,6 +51,22 @@ class PhotoUploadTest extends TestCase
             ->assertJsonCount(0, 'results.0.photos_to_upload');
     }
 
+    public function test_photo_of_a_record_deleted_in_the_panel_is_still_stored(): void
+    {
+        $carlos = $this->technician();
+        $project = $this->saoVicente([$carlos]);
+        Sanctum::actingAs($carlos);
+        $photoUuid = (string) Str::uuid7();
+        $payload = $this->recordPayload($project, ['photos' => [['uuid' => $photoUuid]]]);
+        $this->postJson('/api/v1/sync/push', ['records' => [$payload]])->assertOk();
+
+        \App\Models\Record::where('uuid', $payload['uuid'])->firstOrFail()->delete(); // apagado no painel
+
+        $this->post("/api/v1/photos/{$photoUuid}/file", ['file' => UploadedFile::fake()->image('1.jpg')], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('status', 'uploaded');
+        $this->assertNotNull(Photo::withTrashed()->where('uuid', $photoUuid)->value('uploaded_at'));
+    }
+
     public function test_photo_for_unknown_record_returns_409(): void
     {
         Sanctum::actingAs($this->technician());

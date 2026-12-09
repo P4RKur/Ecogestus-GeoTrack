@@ -24,7 +24,13 @@ class AuthController extends Controller
 
         $user = User::where('email', strtolower($data['email']))->first();
 
-        if (! $user || ! Hash::check($data['password'], $user->password) || ! $user->is_active) {
+        // Sem utilizador compara-se com um hash fictício: o tempo de resposta não revela que emails existem.
+        $passwordOk = Hash::check($data['password'], $user?->password ?? self::dummyHash());
+
+        if (! $user || ! $passwordOk || ! $user->is_active) {
+            AuditLogger::log('auth.login_failed', $user, user: $user, deviceId: $data['device_id'],
+                changes: ['email' => strtolower($data['email'])]);
+
             throw ValidationException::withMessages(['email' => 'Credenciais inválidas.']);
         }
 
@@ -39,6 +45,13 @@ class AuthController extends Controller
             'token' => $token,
             'user' => new UserResource($user),
         ]);
+    }
+
+    private static function dummyHash(): string
+    {
+        static $hash;
+
+        return $hash ??= Hash::make('geotrack-utilizador-inexistente');
     }
 
     public function me(Request $request): UserResource

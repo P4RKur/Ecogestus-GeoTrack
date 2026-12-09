@@ -12,6 +12,8 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Forms\ConditionEvaluator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\CSV\Options as CsvOptions;
@@ -166,8 +168,31 @@ class RecordsExporter
             FieldType::Integer, FieldType::Counter, FieldType::Rating => is_numeric($v) ? (int) $v : $v,
             FieldType::Decimal, FieldType::Slider => is_numeric($v) ? $v + 0 : $v,
             FieldType::Date => $req->labels && is_string($v) ? Carbon::parse($v)->format('d/m/Y') : $v,
-            default => is_array($v) ? implode('; ', $v) : (is_bool($v) ? (int) $v : $v),
+            default => $this->freeText($req, is_array($v) ? implode('; ', $v) : (is_bool($v) ? (int) $v : $v)),
         };
+    }
+
+    /**
+     * Texto escrito pelos técnicos não pode virar fórmula no Excel (injeção de fórmulas). No CSV, um texto livre
+     * começado por = + - @ (ou tab/CR) leva um apóstrofo à frente; no XLSX todas as strings são escritas como
+     * texto (xlsxRow), por isso o valor fica igual. Números continuam números.
+     */
+    private function freeText(ExportRequest $req, mixed $v): mixed
+    {
+        if ($req->format === 'csv' && is_string($v) && $v !== '' && in_array($v[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$v;
+        }
+
+        return $v;
+    }
+
+    /** No XLSX as strings vão sempre como texto (o OpenSpout transforma "=..." numa fórmula). */
+    private function xlsxRow(array $values, ?Style $style = null): Row
+    {
+        return new Row(array_map(
+            fn ($v) => is_string($v) ? new StringCell($v, null) : Cell::fromValue($v),
+            array_values($values),
+        ), $style);
     }
 
     // ================================================================== dados
@@ -209,17 +234,17 @@ class RecordsExporter
 
         // Folha 1: registos
         $writer->getCurrentSheet()->setName('Registos');
-        $writer->addRow(Row::fromValues($this->header($req, $fields), $bold));
-        $count = $this->each($req, fn (Record $r) => $writer->addRow(Row::fromValues($this->row($req, $r, $fields))));
+        $writer->addRow($this->xlsxRow($this->header($req, $fields), $bold));
+        $count = $this->each($req, fn (Record $r) => $writer->addRow($this->xlsxRow($this->row($req, $r, $fields))));
 
         // Folha 2: fotografias (uma linha por foto, sempre associada a projeto e registo — ponto 23)
         $writer->addNewSheetAndMakeItCurrent()->setName('Fotografias');
-        $writer->addRow(Row::fromValues($req->labels
+        $writer->addRow($this->xlsxRow($req->labels
             ? ['Projeto', 'Código do registo', 'N.º', 'Principal', 'Data', 'Ficheiro', 'Link no painel', 'ID do registo']
             : ['project_name', 'record_code', 'position', 'is_primary', 'captured_at', 'file', 'admin_url', 'record_uuid'], $bold));
         $this->each($req, function (Record $r) use ($writer, $req) {
             foreach ($r->photos as $p) {
-                $writer->addRow(Row::fromValues([
+                $writer->addRow($this->xlsxRow([
                     $r->project->name, $r->code, $p->position + 1,
                     $req->labels ? ($p->is_primary ? 'Sim' : 'Não') : (int) $p->is_primary,
                     $p->captured_at?->copy()->timezone(config('geotrack.display_timezone'))->format('d/m/Y H:i'),
@@ -232,10 +257,10 @@ class RecordsExporter
 
         // Folha 3: dicionário das perguntas (chave, texto, tipo, opções)
         $writer->addNewSheetAndMakeItCurrent()->setName('Perguntas');
-        $writer->addRow(Row::fromValues(['Secção', 'Pergunta', 'Chave interna', 'Tipo', 'Opções (valor = texto)'], $bold));
+        $writer->addRow($this->xlsxRow(['Secção', 'Pergunta', 'Chave interna', 'Tipo', 'Opções (valor = texto)'], $bold));
         foreach ($fields as $f) {
             $type = FieldType::tryFrom($f['def']['type']);
-            $writer->addRow(Row::fromValues([
+            $writer->addRow($this->xlsxRow([
                 $f['section'], $f['def']['label'], $f['key'], $type?->label() ?? $f['def']['type'],
                 collect($f['def']['options'] ?? [])->map(fn ($o) => "{$o['value']} = {$o['label']}")->implode('; '),
             ]));

@@ -11,6 +11,7 @@ use App\Models\RecordRevision;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Forms\FormDataValidator;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -42,6 +43,17 @@ class PushService
             return $this->rejected($uuid, 'forbidden', 'Sem acesso a este projeto.');
         }
 
+        try {
+            return $this->apply($user, $item, $deviceId, $project, $uuid);
+        } catch (UniqueConstraintViolationException) {
+            // Dois envios simultâneos do mesmo registo novo (ex.: a app repetiu o pedido antes de receber a
+            // resposta): o outro já o criou. Repete-se uma vez — agora segue o caminho normal (idempotente).
+            return $this->apply($user, $item, $deviceId, $project, $uuid);
+        }
+    }
+
+    private function apply(User $user, array $item, ?string $deviceId, Project $project, string $uuid): array
+    {
         return DB::transaction(function () use ($user, $item, $deviceId, $project, $uuid) {
             $record = Record::withTrashed()->where('uuid', $uuid)->lockForUpdate()->first();
 

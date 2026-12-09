@@ -9,6 +9,7 @@ use App\Models\Record;
 use App\Models\RecordRevision;
 use App\Services\Records\RecordEditor;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -67,11 +68,20 @@ class ViewRecord extends BaseViewRecord
                 ->modalHeading('Editar respostas')
                 ->modalDescription('A alteração chega ao telemóvel do técnico na próxima sincronização e fica no histórico.')
                 ->modalWidth('4xl')
-                ->fillForm(fn () => ['answers' => SchemaFormBuilder::toFormState($this->record->formVersion, $this->record->form_data ?? [])])
-                ->schema(fn () => SchemaFormBuilder::sections($this->record->formVersion))
+                ->fillForm(fn () => [
+                    'answers' => SchemaFormBuilder::toFormState($this->record->formVersion, $this->record->form_data ?? []),
+                    // versão que o admin está a ver; se mudar até guardar, a gravação é recusada
+                    'base_version' => $this->record->version,
+                ])
+                ->schema(fn () => [
+                    Hidden::make('base_version'),
+                    ...SchemaFormBuilder::sections($this->record->formVersion),
+                ])
                 ->action(function (array $data) {
                     $answers = SchemaFormBuilder::normalize($this->record->formVersion, $data['answers'] ?? []);
-                    $this->attempt(fn () => app(RecordEditor::class)->updateAnswers($this->record, $answers, auth()->user()), 'Respostas atualizadas.');
+                    $this->attempt(fn () => app(RecordEditor::class)->updateAnswers(
+                        $this->record, $answers, auth()->user(), (int) ($data['base_version'] ?? $this->record->version),
+                    ), 'Respostas atualizadas.');
                 }),
         ];
     }

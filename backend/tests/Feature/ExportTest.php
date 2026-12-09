@@ -154,6 +154,31 @@ class ExportTest extends TestCase
         $this->assertStringContainsString('/admin/fotos/', $lines[1]);
     }
 
+    public function test_free_text_cannot_become_a_formula(): void
+    {
+        $this->postJson('/api/v1/sync/push', ['records' => [
+            $this->recordPayload($this->sv, ['form_data' => [
+                'tipo_local' => 'horeca', 'horeca_tipo_atividade' => 'bar', 'horeca_nome' => '=HYPERLINK("http://x","clique")',
+                'contentor_numero' => 3,
+            ]]),
+        ]])->assertOk();
+
+        // XLSX: o texto fica igual, mas como texto (nenhuma célula de fórmula no ficheiro)
+        $xlsx = $this->export()['path'];
+        $zip = new \ZipArchive;
+        $zip->open($xlsx);
+        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        $this->assertStringNotContainsString('<f>', $sheetXml);
+        $cells = array_merge(...array_slice($this->readXlsx($xlsx)['Registos'], 1));
+        $this->assertContains('=HYPERLINK("http://x","clique")', $cells);
+
+        // CSV: apóstrofo à frente do texto livre; números continuam números
+        $csv = file_get_contents($this->export(['format' => 'csv'])['path']);
+        $this->assertStringContainsString("'=HYPERLINK", $csv);
+        $this->assertStringNotContainsString("'3", $csv);
+    }
+
     public function test_geojson_has_points_with_properties(): void
     {
         $file = $this->export(['format' => 'geojson']);

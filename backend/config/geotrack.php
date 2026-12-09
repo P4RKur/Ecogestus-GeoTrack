@@ -15,6 +15,9 @@ return [
     'map_tiles_url' => env('MAP_TILES_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
     'map_tiles_attribution' => env('MAP_TILES_ATTRIBUTION', '© OpenStreetMap'),
 
+    // Sessão da app expira ao fim de N dias SEM uso (cada sincronização renova). Ao expirar, a app pede
+    // novo login e mantém os dados por enviar.
+    'token_idle_days' => (int) env('TOKEN_IDLE_DAYS', 90),
     'sync' => [
         'push_batch_limit' => 50,
         'pull_page_size' => 500,

@@ -50,10 +50,20 @@ android {
 
     buildTypes {
         release {
-            // Sem key.properties (ex.: noutro PC) assina com a chave de debug, só para testes.
+            // Sem key.properties a compilação de release falha (ver gradle.taskGraph abaixo): um APK assinado
+            // com a chave de debug não instala por cima da app dos técnicos e mistura assinaturas.
             signingConfig = if (keystoreProperties.isNotEmpty()) signingConfigs.getByName("release")
                 else signingConfigs.getByName("debug")
         }
+    }
+}
+
+gradle.taskGraph.whenReady {
+    if (keystoreProperties.isEmpty() && allTasks.any { it.name.contains("Release") }) {
+        throw GradleException(
+            "Falta android/key.properties com a chave de produção (docs/GUIA-PRODUCAO.md §12). " +
+                "Para testar sem a chave use o modo debug ou profile."
+        )
     }
 }
 
