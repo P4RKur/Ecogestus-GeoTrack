@@ -57,7 +57,11 @@ docker run --rm -v "%cd%:/app" -v geotrack-backend-node:/app/node_modules -w /ap
   um, vários ou todos os projetos (com `project_id`/`project_name`); filtros por período e técnico; respostas em
   texto legível ou em códigos internos. Também no botão *Exportar* da página do projeto. O ficheiro é preparado
   em segundo plano (fila) e fica em *Exportações recentes* com **Descarregar** durante 7 dias
+- **Galeria** — primeiro um cartão por projeto (menos rascunhos; capa = fotografia mais recente, ou a marca
+  GeoTrack se ainda não tiver fotos); ao abrir, as fotografias do projeto com filtros por técnico, código e datas
 - **Equipa** — utilizadores e perfis; "ativos hoje" = quem sincronizou hoje
+- Todas as listas: 10, 20, 50 ou 100 por página. O filtro **Respostas** só aparece com um projeto escolhido e
+  mostra as perguntas desse projeto
 - **Topo do painel** — pesquisa global (Ctrl+K / ⌘K: registos por código ou resposta, projetos, equipa) e sino
   com avisos (exportação pronta ou falhada, conflitos novos para rever)
 

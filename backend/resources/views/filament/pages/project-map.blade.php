@@ -33,19 +33,15 @@
                 <x-filament::input type="date" wire:model.live="to" />
             </x-filament::input.wrapper>
         </label>
-        <div style="display:flex;flex-wrap:wrap;gap:.35rem;padding-bottom:.3rem">
-            <x-filament::button size="xs" color="gray" wire:click="setPeriod('hoje')">Hoje</x-filament::button>
-            <x-filament::button size="xs" color="gray" wire:click="setPeriod('ontem')">Ontem</x-filament::button>
-            <x-filament::button size="xs" color="gray" wire:click="setPeriod('7dias')">Últimos 7 dias</x-filament::button>
-            <x-filament::button size="xs" color="gray" wire:click="setPeriod('mes')">Este mês</x-filament::button>
-            @if ($from !== '' || $to !== '')
-                <x-filament::button size="xs" color="gray" icon="heroicon-m-x-mark" wire:click="clearDates">Todas as datas</x-filament::button>
-            @endif
-        </div>
         <label style="display:flex;align-items:center;gap:.5rem;padding-bottom:.55rem;cursor:pointer">
             <x-filament::input.checkbox wire:model.live="showTracks" />
             <span style="font-size:.875rem;font-weight:500">Mostrar percursos</span>
         </label>
+        @if ($from !== '' || $to !== '')
+            <div style="padding-bottom:.3rem">
+                <x-filament::button size="xs" color="gray" icon="heroicon-m-x-mark" wire:click="clearDates">Todas as datas</x-filament::button>
+            </div>
+        @endif
         @php $count = count($this->points()); @endphp
         <span style="font-size:.875rem;opacity:.75;padding-bottom:.5rem">
             {{ number_format($count, 0, ',', '.') }} registos com localização{{ $this->periodLabel() ? ' '.$this->periodLabel() : '' }}

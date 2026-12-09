@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\Record;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -67,7 +68,8 @@ class RecordsTable
             ])))
             ->defaultSort('client_created_at', 'desc')
             ->filters(array_values(array_filter([
-                $withProject ? SelectFilter::make('project')->label('Projeto')->relationship('project', 'name')->searchable()->preload() : null,
+                $withProject ? SelectFilter::make('project')->label('Projeto')->relationship('project', 'name')->searchable()->preload()
+                    ->modifyFormFieldUsing(fn (Select $field) => $field->live()) : null, // live: mostra/esconde o filtro Respostas
                 SelectFilter::make('user')->label('Técnico')->relationship('user', 'name')->searchable()->preload(),
                 Filter::make('period')
                     ->schema([

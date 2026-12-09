@@ -29,7 +29,6 @@ class ProjectsTable
             ->contentGrid(['md' => 2, 'xl' => 3])
             ->defaultSort('created_at', 'desc')
             ->recordUrl(fn (Project $p) => ProjectResource::getUrl('view', ['record' => $p]))
-            ->paginationPageOptions([12, 24, 48])
             ->emptyStateHeading('Ainda não há projetos')
             ->emptyStateDescription('Crie o primeiro projeto de trabalho de campo.');
     }

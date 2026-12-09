@@ -6,6 +6,7 @@ use Filament\Support\Assets\Css;
 use Filament\Support\Assets\Js;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Facades\FilamentTimezone;
+use Filament\Tables\Table;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -17,6 +18,9 @@ use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
+    /** Opções de "por página" em todo o painel (tabelas e Galeria). */
+    public const PER_PAGE = [10, 20, 50, 100];
+
     /**
      * Register any application services.
      */
@@ -40,6 +44,11 @@ class AppServiceProvider extends ServiceProvider
         // Sessão da app expira só após N dias sem uso: cada pedido atualiza last_used_at (renovação automática).
         Sanctum::authenticateAccessTokensUsing(fn (PersonalAccessToken $token, bool $isValid) => $isValid
             && ($token->last_used_at ?? $token->created_at)?->gt(now()->subDays(config('geotrack.token_idle_days'))));
+
+        // Itens por página iguais em todas as tabelas do painel: 10, 20, 50, 100.
+        Table::configureUsing(fn (Table $table) => $table
+            ->paginationPageOptions(self::PER_PAGE)
+            ->defaultPaginationPageOption(10));
 
         // Datas guardadas em UTC; o painel mostra-as na hora da sede (configurável).
         FilamentTimezone::set(config('geotrack.display_timezone'));

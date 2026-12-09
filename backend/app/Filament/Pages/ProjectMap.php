@@ -86,21 +86,6 @@ class ProjectMap extends Page
         $this->updated();
     }
 
-    /** Atalhos: hoje, ontem, últimos 7 dias, este mês. */
-    public function setPeriod(string $period): void
-    {
-        $today = now(config('geotrack.display_timezone'))->startOfDay();
-        [$from, $to] = match ($period) {
-            'ontem' => [$today->copy()->subDay(), $today->copy()->subDay()],
-            '7dias' => [$today->copy()->subDays(6), $today],
-            'mes' => [$today->copy()->startOfMonth(), $today],
-            default => [$today, $today],
-        };
-        $this->from = $from->toDateString();
-        $this->to = $to->toDateString();
-        $this->updated();
-    }
-
     /** @return array{0: ?\Illuminate\Support\Carbon, 1: ?\Illuminate\Support\Carbon} */
     private function period(): array
     {

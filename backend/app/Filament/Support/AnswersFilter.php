@@ -17,8 +17,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Filtro "Respostas": registos cujas respostas cumprem uma ou mais condições (todas).
- * As perguntas vêm do formulário atual do(s) projeto(s) — do filtro "Projeto" se estiver
- * escolhido, ou do projeto da página (separador Registos do projeto).
+ * Só aparece com um projeto escolhido; as perguntas vêm do formulário atual desse projeto — do filtro "Projeto"
+ * ou do projeto da página (separador Registos do projeto).
  */
 class AnswersFilter
 {
@@ -28,7 +28,8 @@ class AnswersFilter
 
     public static function make(?Project $fixedProject = null): Filter
     {
-        $catalog = fn ($livewire) => self::catalog($fixedProject, $livewire);
+        // No formulário conta o projeto escolhido (ainda por aplicar); na pesquisa e nos indicadores, o aplicado.
+        $catalog = fn ($livewire, bool $applied = false) => self::catalog($fixedProject, $livewire, $applied);
 
         return Filter::make('answers')
             ->label('Respostas')
@@ -36,6 +37,9 @@ class AnswersFilter
                 Repeater::make('conditions')
                     ->label('Respostas')
                     ->hiddenLabel()
+                    // Só com um projeto: o do separador Registos do projeto ou o escolhido no filtro "Projeto".
+                    // (Avaliado ao desenhar: esconder o filtro inteiro só reagia no pedido seguinte.)
+                    ->visible(fn ($livewire) => $fixedProject !== null || self::selectedProjectId($livewire) !== null)
                     ->defaultItems(0)
                     ->addActionLabel('Filtrar por resposta')
                     ->addActionAlignment(Alignment::Start)
@@ -77,7 +81,7 @@ class AnswersFilter
             ])
             ->query(function (Builder $query, array $data, $livewire) use ($catalog) {
                 foreach ($data['conditions'] ?? [] as $c) {
-                    $field = $catalog($livewire)[$c['field'] ?? ''] ?? null;
+                    $field = $catalog($livewire, true)[$c['field'] ?? ''] ?? null;
                     if ($field) {
                         self::apply($query, $c['field'], $field['type'], $c);
                     }
@@ -86,7 +90,7 @@ class AnswersFilter
             ->indicateUsing(function (array $data, $livewire) use ($catalog) {
                 $out = [];
                 foreach ($data['conditions'] ?? [] as $i => $c) {
-                    $field = $catalog($livewire)[$c['field'] ?? ''] ?? null;
+                    $field = $catalog($livewire, true)[$c['field'] ?? ''] ?? null;
                     if ($field && ($text = self::describe($field, $c))) {
                         $out[] = Indicator::make($text)->removeField("conditions.{$i}");
                     }
@@ -101,15 +105,25 @@ class AnswersFilter
     /**
      * @return array<string, array{label: string, type: string, options: array<string, string>}>
      */
-    public static function catalog(?Project $fixedProject, $livewire = null): array
+    public static function catalog(?Project $fixedProject, $livewire = null, bool $applied = false): array
     {
-        $projectIds = match (true) {
-            $fixedProject !== null => [$fixedProject->id],
-            filled($selected = data_get($livewire?->tableFilters ?? [], 'project.value')) => [(int) $selected],
-            default => Project::query()->notArchived()->pluck('id')->all(),
-        };
+        $projectId = $fixedProject?->id ?? self::selectedProjectId($livewire, $applied);
 
-        return self::build($projectIds);
+        return $projectId === null ? [] : self::build([$projectId]);
+    }
+
+    /**
+     * Projeto do filtro "Projeto": o escolhido no formulário (ainda por aplicar) ou, com $applied, o já aplicado.
+     * Sem projeto não há perguntas — o filtro Respostas não aparece e não filtra.
+     */
+    private static function selectedProjectId($livewire, bool $applied = false): ?int
+    {
+        $state = (! $applied && is_array($livewire?->tableDeferredFilters ?? null))
+            ? $livewire->tableDeferredFilters
+            : ($livewire?->tableFilters ?? []);
+        $value = data_get($state, 'project.value');
+
+        return filled($value) && is_numeric($value) ? (int) $value : null;
     }
 
     private static function build(array $projectIds): array

@@ -495,6 +495,8 @@ class AdminPanelTest extends TestCase
         Livewire::test(ListRecords::class)
             ->assertSee('Repor')
             ->assertDontSee('Repôr')
+            ->assertDontSee('Filtrar por resposta') // só depois de escolher um projeto
+            ->filterTable('project', $p->id)->call('$refresh')
             ->assertSee('Filtrar por resposta');
     }
 }

@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Filament\Resources\Projects\Pages\ViewProject;
 use App\Filament\Resources\Projects\RelationManagers\RecordsRelationManager;
 use App\Filament\Resources\Records\Pages\ListRecords;
+use App\Filament\Support\AnswersFilter;
 use App\Models\Project;
 use App\Models\Record;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,7 +51,27 @@ class AnswersFilterTest extends TestCase
     private function filtered(array ...$conditions)
     {
         return Livewire::test(ListRecords::class)
+            ->filterTable('project', $this->sv->id)
             ->filterTable('answers', ['conditions' => $conditions]);
+    }
+
+    public function test_filter_only_appears_with_a_project_and_lists_its_questions(): void
+    {
+        $this->saoVicente([], ['name' => 'Outro']);
+        $page = Livewire::test(ListRecords::class)->assertDontSee('Filtrar por resposta');
+        $this->assertSame([], AnswersFilter::catalog(null, $page->instance()));
+
+        // basta escolher o projeto no formulário dos filtros (ainda sem aplicar; no browser o campo é "live")
+        $page->set('tableDeferredFilters.project.value', (string) $this->sv->id)->call('$refresh')->assertSee('Filtrar por resposta');
+
+        $catalog = AnswersFilter::catalog(null, $page->instance());
+        $this->assertArrayHasKey('tipo_local', $catalog);
+        $this->assertStringNotContainsString('Outro', implode(' ', array_column($catalog, 'label'))); // só deste projeto
+
+        // condições sem projeto aplicado são ignoradas (não escondem registos)
+        Livewire::test(ListRecords::class)
+            ->set('tableFilters.answers', ['conditions' => [['field' => 'tipo_local', 'op' => 'is', 'values' => ['horeca']]]])
+            ->assertCanSeeTableRecords(array_values($this->r));
     }
 
     public function test_single_choice_is_and_is_not(): void

@@ -74,6 +74,9 @@ class GalleryTest extends TestCase
 
         $page = Livewire::test(Gallery::class)
             ->assertOk()
+            ->assertDontSeeHtml('SV-2026-000001') // primeiro os cartões dos projetos
+            ->call('openProject', $this->project->uuid)
+            ->assertSee($this->project->name)
             ->assertSee('3 fotografias')
             ->assertSee('2 registos')
             ->assertSeeHtml('SV-2026-000001');
@@ -106,6 +109,37 @@ class GalleryTest extends TestCase
         $this->assertSame(['SV-2026-000002'], $this->codes($page));
 
         $page->set('project', $this->saoVicente([], ['name' => 'Outro'])->uuid)->assertSee('Nenhuma fotografia com estes filtros');
+    }
+
+    public function test_project_cards_use_the_latest_photo_or_the_logo_and_skip_drafts(): void
+    {
+        $this->recordWithPhotos($this->nuno, 'SV-2026-000001', '2026-10-05 09:00:00');
+        $this->recordWithPhotos($this->nuno, 'SV-2026-000002', '2026-10-07 09:00:00', photos: 2);
+        $latest = Photo::whereHas('record', fn ($q) => $q->where('code', 'SV-2026-000002'))->orderBy('position')->first();
+
+        $empty = $this->saoVicente([], ['name' => 'Projeto sem fotos']);
+        $empty->update(['status' => 'active']);
+        $draft = $this->saoVicente([], ['name' => 'Projeto em rascunho']);
+        $draft->update(['status' => 'draft']);
+        $archived = $this->saoVicente([], ['name' => 'Projeto arquivado']);
+        $archived->forceFill(['status' => 'completed', 'archived_at' => now()])->save();
+
+        $page = Livewire::test(Gallery::class);
+        $cards = collect($page->instance()->projectCards())->keyBy('name');
+
+        $this->assertFalse($cards->has('Projeto em rascunho'));
+        $this->assertSame('Projeto arquivado', $cards->keys()->last()); // arquivados no fim
+
+        $sv = $cards[$this->project->name];
+        $this->assertSame([3, 2, '07/10/2026'], [$sv['photos'], $sv['records'], $sv['last']]);
+        $this->assertContains($sv['cover'], Photo::where('record_id', $latest->record_id)->get()->map->stableUrl(thumb: true)->all());
+
+        $this->assertNull($cards['Projeto sem fotos']['cover']);
+        $page->assertSee('Projeto sem fotos')->assertSee('Ainda sem fotografias')->assertSeeHtml('images/geotrack-mark.svg')
+            ->assertDontSee('Projeto em rascunho');
+
+        $page->call('openProject', $this->project->uuid)->assertSee('SV-2026-000002')
+            ->call('backToProjects')->assertSet('project', '')->assertSee('Projeto sem fotos');
     }
 
     public function test_thumbnail_is_created_once_and_served_small(): void

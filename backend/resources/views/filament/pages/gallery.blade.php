@@ -1,11 +1,23 @@
 <x-filament-panels::page>
     @php
-        $photos = $this->photos();
-        $totals = $this->totals();
-        $items = $photos->items();
+        $current = $this->currentProject();
     @endphp
 
     <style>
+        .gt-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.25rem; }
+        .gt-card { display: flex; flex-direction: column; text-align: left; padding: 0; border: 1px solid var(--geo-line, #DFE7E3); border-radius: .9rem; overflow: hidden; background: var(--geo-surface, #fff); color: inherit; font: inherit; cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
+        .dark .gt-card { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .1); }
+        .gt-card:hover, .gt-card:focus-visible { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(16, 43, 38, .12); outline: none; }
+        .gt-card:focus-visible { box-shadow: 0 0 0 2px #0D806B; }
+        .gt-cover { aspect-ratio: 16 / 10; width: 100%; object-fit: cover; background: #E6F3EF; display: block; }
+        .gt-cover-logo { aspect-ratio: 16 / 10; width: 100%; display: flex; align-items: center; justify-content: center; background: #E6F3EF; }
+        .dark .gt-cover-logo { background: rgba(13, 128, 107, .15); }
+        .gt-cover-logo img { height: 46%; opacity: .9; }
+        .gt-card-body { padding: .85rem 1rem 1rem; display: flex; flex-direction: column; gap: .35rem; }
+        .gt-card-title { font-weight: 700; font-size: .975rem; line-height: 1.3; }
+        .gt-card-meta { font-size: .8125rem; opacity: .7; }
+        .gt-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+        .gt-head h2 { font-weight: 700; font-size: 1.125rem; }
         .gt-filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
         .gt-field { display: flex; flex-direction: column; gap: .25rem; }
         .gt-field > span { font-size: .875rem; font-weight: 500; }
@@ -33,18 +45,49 @@
         }
     </style>
 
+    @if (! $current)
+        @php $cards = $this->projectCards(); @endphp
+        @if (empty($cards))
+            <div class="gt-empty">Ainda não há projetos com fotografias para mostrar.</div>
+        @else
+            <div class="gt-cards">
+                @foreach ($cards as $card)
+                    <button type="button" class="gt-card" wire:click="openProject('{{ $card['uuid'] }}')" wire:key="card-{{ $card['uuid'] }}">
+                        @if ($card['cover'])
+                            <img class="gt-cover" src="{{ $card['cover'] }}" alt="Fotografia mais recente de {{ $card['name'] }}" loading="lazy" decoding="async">
+                        @else
+                            <span class="gt-cover-logo"><img src="{{ asset('images/geotrack-mark.svg') }}" alt=""></span>
+                        @endif
+                        <span class="gt-card-body">
+                            <span><x-filament::badge :color="$card['color']" size="sm" style="display:inline-flex">{{ $card['status'] }}</x-filament::badge></span>
+                            <span class="gt-card-title">{{ $card['name'] }}</span>
+                            <span class="gt-card-meta">
+                                @if ($card['photos'] > 0)
+                                    {{ number_format($card['photos'], 0, ',', '.') }} {{ $card['photos'] === 1 ? 'fotografia' : 'fotografias' }}
+                                    de {{ number_format($card['records'], 0, ',', '.') }} {{ $card['records'] === 1 ? 'registo' : 'registos' }}
+                                    · última a {{ $card['last'] }}
+                                @else
+                                    Ainda sem fotografias
+                                @endif
+                            </span>
+                        </span>
+                    </button>
+                @endforeach
+            </div>
+        @endif
+    @else
+    @php
+        $photos = $this->photos();
+        $totals = $this->totals();
+        $items = $photos->items();
+    @endphp
+
+    <div class="gt-head">
+        <x-filament::button color="gray" size="sm" icon="heroicon-m-arrow-left" wire:click="backToProjects">Projetos</x-filament::button>
+        <h2>{{ $current->name }}</h2>
+    </div>
+
     <div class="gt-filters">
-        <label class="gt-field" style="min-width:16rem;flex:1 1 16rem;max-width:24rem">
-            <span>Projeto</span>
-            <x-filament::input.wrapper>
-                <x-filament::input.select wire:model.live="project">
-                    <option value="">Todos os projetos</option>
-                    @foreach ($this->getProjectOptions() as $uuid => $name)
-                        <option value="{{ $uuid }}">{{ $name }}</option>
-                    @endforeach
-                </x-filament::input.select>
-            </x-filament::input.wrapper>
-        </label>
         <label class="gt-field" style="min-width:12rem">
             <span>Técnico</span>
             <x-filament::input.wrapper>
@@ -98,7 +141,7 @@
 
     @if (empty($items))
         <div class="gt-empty">
-            {{ $this->hasFilters() ? 'Nenhuma fotografia com estes filtros.' : 'Ainda não há fotografias guardadas.' }}
+            {{ $this->hasFilters() ? 'Nenhuma fotografia com estes filtros.' : 'Este projeto ainda não tem fotografias.' }}
         </div>
     @else
         {{-- wire:key muda com a página e os filtros: o Alpine recomeça com a nova lista --}}
@@ -148,5 +191,6 @@
         </div>
 
         <x-filament::pagination :paginator="$photos" :page-options="\App\Filament\Pages\Gallery::PER_PAGE" current-page-option-property="perPage" />
+    @endif
     @endif
 </x-filament-panels::page>

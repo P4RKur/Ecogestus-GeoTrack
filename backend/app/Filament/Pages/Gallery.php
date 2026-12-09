@@ -2,10 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\ProjectStatus;
 use App\Filament\Resources\Records\RecordResource;
 use App\Models\Photo;
 use App\Models\Project;
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -48,7 +50,7 @@ class Gallery extends Page
         'codigo_desc' => 'Código do registo (decrescente)',
     ];
 
-    public const PER_PAGE = [24, 48, 96];
+    public const PER_PAGE = AppServiceProvider::PER_PAGE;
 
     /** Filtros que, ao mudar, voltam à primeira página. */
     private const FILTERS = ['project', 'technician', 'code', 'from', 'to', 'sort', 'perPage'];
@@ -72,7 +74,7 @@ class Gallery extends Page
     public string $sort = 'recentes';
 
     #[Url(as: 'por_pagina')]
-    public int $perPage = 48;
+    public int $perPage = 50;
 
     public function updated(string $property): void
     {
@@ -81,7 +83,21 @@ class Gallery extends Page
         }
     }
 
+    /** Limpa os filtros do projeto aberto (continua no mesmo projeto). */
     public function clearFilters(): void
+    {
+        $this->reset(array_diff(self::FILTERS, ['project', 'perPage']));
+        $this->resetPage();
+    }
+
+    public function openProject(string $uuid): void
+    {
+        $this->project = $uuid;
+        $this->updated('project');
+    }
+
+    /** Volta aos cartões dos projetos. */
+    public function backToProjects(): void
     {
         $this->reset(self::FILTERS);
         $this->resetPage();
@@ -89,7 +105,65 @@ class Gallery extends Page
 
     public function hasFilters(): bool
     {
-        return $this->project !== '' || $this->technician !== '' || trim($this->code) !== '' || $this->from !== '' || $this->to !== '';
+        return $this->technician !== '' || trim($this->code) !== '' || $this->from !== '' || $this->to !== '';
+    }
+
+    public function currentProject(): ?Project
+    {
+        return $this->project === '' ? null : Project::firstWhere('uuid', $this->project);
+    }
+
+    /**
+     * Cartões da página inicial: todos os projetos menos os rascunhos (ativos primeiro, arquivados no fim).
+     * A capa é a fotografia mais recente; sem fotografias, a capa é a marca da plataforma.
+     *
+     * @return list<array{uuid: string, name: string, status: string, color: string, photos: int, records: int, cover: ?string, last: ?string}>
+     */
+    public function projectCards(): array
+    {
+        $projects = Project::query()
+            ->where('status', '!=', ProjectStatus::Draft->value)
+            ->orderByRaw('archived_at is not null')
+            ->orderByRaw("case status when 'active' then 0 when 'paused' then 1 else 2 end")
+            ->orderBy('name')
+            ->get();
+
+        $date = 'coalesce(photos.captured_at, records.client_created_at)';
+        $photos = fn () => Photo::query()
+            ->join('records', 'records.id', '=', 'photos.record_id')
+            ->whereNull('records.deleted_at')
+            ->whereNotNull('photos.uploaded_at')
+            ->whereIn('photos.project_id', $projects->modelKeys());
+
+        $counts = $photos()
+            ->groupBy('photos.project_id')
+            ->selectRaw('photos.project_id, count(*) as photos, count(distinct photos.record_id) as records')
+            ->toBase()->get()->keyBy('project_id');
+
+        // A mais recente de cada projeto (DISTINCT ON do PostgreSQL).
+        $covers = $photos()
+            ->selectRaw("distinct on (photos.project_id) photos.*, {$date} as taken_at")
+            ->orderBy('photos.project_id')
+            ->orderByRaw("{$date} desc")
+            ->orderByDesc('photos.id')
+            ->get()->keyBy('project_id');
+
+        $tz = config('geotrack.display_timezone');
+
+        return $projects->map(function (Project $p) use ($counts, $covers, $tz) {
+            $cover = $covers->get($p->id);
+
+            return [
+                'uuid' => $p->uuid,
+                'name' => $p->name,
+                'status' => $p->isArchived() ? 'Arquivado' : $p->status->label(),
+                'color' => $p->isArchived() ? 'gray' : $p->status->color(),
+                'photos' => (int) ($counts->get($p->id)->photos ?? 0),
+                'records' => (int) ($counts->get($p->id)->records ?? 0),
+                'cover' => $cover?->stableUrl(thumb: true),
+                'last' => $cover?->taken_at ? Carbon::parse($cover->taken_at)->timezone($tz)->format('d/m/Y') : null,
+            ];
+        })->values()->all();
     }
 
     public function getProjectOptions(): array
@@ -110,7 +184,7 @@ class Gallery extends Page
     /** Fotografias da página atual, prontas para a vista. */
     public function photos(): LengthAwarePaginator
     {
-        $perPage = in_array($this->perPage, self::PER_PAGE, true) ? $this->perPage : 48;
+        $perPage = in_array($this->perPage, self::PER_PAGE, true) ? $this->perPage : 50;
         $tz = config('geotrack.display_timezone');
 
         $page = $this->sorted($this->baseQuery())
