@@ -1,11 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Primeiro plano do ícone adaptativo Android: marca dentro da zona segura (≈66 %). -->
-  <g transform="translate(512 512) scale(.62) translate(-512 -540)">
-    <ellipse cx="512" cy="846" rx="150" ry="34" fill="#FFFFFF" opacity=".22"/>
-    <path d="M512 842C512 842 276 594 276 428a236 236 0 1 1 472 0c0 166-236 414-236 414Z" fill="#FFFFFF"/>
-    <g id="leaf" transform="translate(-13 13)">
-      <path d="M418 512c0-118 78-196 214-204 0 136-82 214-200 214l-14-10Z" fill="#1B6B4A"/>
-      <path d="M426 516c52-58 104-104 170-156" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" fill="none"/>
-    </g>
-  </g>
+  <!-- Primeiro plano do ícone adaptativo Android: marca dentro da zona segura (≈66 %), fundo #0D806B no pubspec. -->
+  <g transform="translate(325 308) scale(8.5)"><path fill="#FFFFFF" d="M22 2.75C11.52 2.75 4 10.05 4 19.65c0 11.7 12.14 21.86 16.56 25.18a2.4 2.4 0 0 0 2.88 0C27.86 41.51 40 31.35 40 19.65c0-9.6-7.52-16.9-18-16.9Z"/><path fill="#0D806B" d="M11.2 25.65c.34-8.55 6.2-14.4 17.92-15.17 1.52-.1 2.72 1.22 2.48 2.73-1.51 9.58-7.61 15.46-16.32 15.46h-1.14c2.93-4.87 6.9-8.61 11.83-11.54-5.74 2.17-10.67 5.7-14.77 10.59v-2.07Z"/><path fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" d="M12.25 31.7c3.45-6.24 7.85-10.75 13.72-14.57"/></g>
 </svg>

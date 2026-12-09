@@ -194,6 +194,23 @@ Só apresentação: nenhuma migração, nenhum dado alterado. 185 testes a passa
 - Favicon (SVG, PNG, ICO, ícone Apple) com o novo logótipo. O ícone da app fica para a fase 4.
 - **Produção**: o `Dockerfile` tem uma etapa Node que compila o tema; não é preciso Node no servidor.
 
+## Fase 4 — feito (9 dez 2026)
+
+Só apresentação: a base de dados local, a sincronização e a navegação não mudam. 74 testes da app a passar;
+`flutter analyze` sem avisos. Versão **1.1.0+2** (instala por cima da 1.0.0 sem perder dados).
+
+O protótipo Figma não tem ecrãs da app: aplicaram-se os tokens e componentes do painel.
+- **Tema** (`mobile/lib/app/theme.dart`): cores do Figma (verde `#0D806B`, tinta `#172521`, linhas `#DFE7E3`),
+  fontes DM Sans e Manrope incluídas na app (`assets/fonts`, licença OFL; funcionam sem rede). Modo claro e
+  escuro seguem o telemóvel; o escuro usa as cores do painel escuro.
+- **Componentes**: `GeoBadge` (etiqueta com ponto, como no painel, com texto escurecido/clareado para ler ao sol),
+  `GeoEyebrow` (sobretítulo) e `ProjectMonogram` (prefixo do projeto, ex.: "SV").
+- **Ecrãs**: Os meus projetos com saudação e cartões com monograma; Início do projeto com cabeçalho verde-escuro
+  e indicadores; Registos com etiquetas de estado (Rascunho, Sincronizado, Por sincronizar, Erro, Em revisão);
+  Percursos e ficha do registo alinhados; login com a marca nova.
+- **Ícone** novo (pino com folha, fundo `#0D806B`), normal e adaptativo, gerado de `assets/branding/*.svg` com
+  `dart run flutter_launcher_icons`.
+
 ## 5. Plano proposto (por fases, cada uma entregável sozinha)
 
 1. **Correções críticas sem mudança visual**: migração Drift, lost update do painel, tokens, trustProxies, injeção em exportações, 500s do push/fotos, release da app (URL/assinatura/backup).

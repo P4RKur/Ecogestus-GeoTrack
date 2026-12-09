@@ -52,7 +52,14 @@ class TracksScreen extends ConsumerWidget {
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                leading: const Icon(Icons.route),
+                leading: Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.route, color: Theme.of(context).colorScheme.onPrimaryContainer),
+                ),
                 title: Text(formatDay(t.startedAt), style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${formatDuration(t.durationS)} · ${formatDistance(t.distanceM)} · ${formatSpeed(t.avgMovingSpeedKmh)} em movimento'),
                 trailing: Icon(

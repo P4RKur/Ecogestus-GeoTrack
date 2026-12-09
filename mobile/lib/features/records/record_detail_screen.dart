@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../core/auth/permissions.dart';
 import '../../core/db/app_database.dart';
 import '../../core/forms/form_schema.dart';
@@ -63,7 +64,10 @@ class RecordDetailScreen extends ConsumerWidget {
             const SizedBox(height: 4),
             Text('${record.userName} · ${DateFormat('d MMM y, HH:mm', 'pt_PT').format(record.clientCreatedAt)}'),
             Text('${photos.length} fotografia(s)'),
-            if (record.status == 'draft') const Text('Rascunho', style: TextStyle(fontWeight: FontWeight.w700)),
+            if (record.status == 'draft') ...[
+              const SizedBox(height: 8),
+              const GeoBadge('Rascunho'),
+            ],
             if (record.syncState == SyncState.error && record.syncError != null)
               Text(humanSyncError(record.syncError!, schema), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ]),

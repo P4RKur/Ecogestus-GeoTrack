@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../shared/widgets/sync_badge.dart';
 import '../tracks/tracking_badge.dart';
 
@@ -38,13 +39,17 @@ class ProjectShell extends ConsumerWidget {
         ),
         titleSpacing: 0,
         title: Row(children: [
-          Container(width: 5, height: 36, color: scheme.primary),
+          Container(
+            width: 4,
+            height: 36,
+            decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(2)),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Projeto ativo', style: Theme.of(context).textTheme.labelSmall),
+              const GeoEyebrow('Projeto ativo'),
               Text(project?.name ?? '…', maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                  style: const TextStyle(fontFamily: AppTheme.headingFont, fontWeight: FontWeight.w800, fontSize: 17)),
             ]),
           ),
         ]),

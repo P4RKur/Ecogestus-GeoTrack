@@ -91,7 +91,7 @@ class TrackDetailScreen extends ConsumerWidget {
               SyncState.error => 'Recusado pelo servidor: ${track.syncError ?? ''}',
               _ => 'Por sincronizar — é enviado quando houver rede',
             },
-            style: TextStyle(color: track.syncState == SyncState.error ? AppTheme.danger : null),
+            style: TextStyle(color: track.syncState == SyncState.error ? Theme.of(context).colorScheme.error : null),
           ),
         ),
         Padding(

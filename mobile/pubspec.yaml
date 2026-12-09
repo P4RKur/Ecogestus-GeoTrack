@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.13.4
@@ -83,6 +83,28 @@ flutter:
   assets:
     - assets/branding/mark.png
 
+  # Fontes do protótipo Figma (OFL, ver assets/fonts/OFL-*.txt), incluídas na app para funcionar sem rede.
+  # Pesos fixos gerados a partir das fontes variáveis do Google Fonts (fonttools varLib.instancer).
+  fonts:
+    - family: DM Sans
+      fonts:
+        - asset: assets/fonts/DMSans-400.ttf
+          weight: 400
+        - asset: assets/fonts/DMSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/DMSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/DMSans-700.ttf
+          weight: 700
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-600.ttf
+          weight: 600
+        - asset: assets/fonts/Manrope-700.ttf
+          weight: 700
+        - asset: assets/fonts/Manrope-800.ttf
+          weight: 800
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
@@ -119,6 +141,6 @@ flutter_launcher_icons:
   android: true
   ios: true
   image_path: assets/branding/icon_full.png
-  adaptive_icon_background: "#1B6B4A"
+  adaptive_icon_background: "#0D806B"
   adaptive_icon_foreground: assets/branding/icon_foreground.png
   remove_alpha_ios: true

@@ -87,25 +87,43 @@ class _RecordTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final when = DateFormat('d MMM, HH:mm', 'pt_PT').format(record.clientCreatedAt);
-    final (icon, color, hint) = switch (record.syncState) {
-      SyncState.synced => (Icons.cloud_done_outlined, AppTheme.ok, null),
-      SyncState.pending => (Icons.schedule, AppTheme.warn, 'Por sincronizar'),
-      SyncState.error => (Icons.error_outline, AppTheme.danger, record.syncError ?? 'Erro'),
-      SyncState.conflict => (Icons.rate_review_outlined, AppTheme.warn, 'Em revisão pelo administrador'),
+    final (icon, tone, label) = switch (record.syncState) {
+      SyncState.synced => (Icons.cloud_done_outlined, GeoTone.ok, 'Sincronizado'),
+      SyncState.pending => (Icons.schedule, GeoTone.warn, 'Por sincronizar'),
+      SyncState.error => (Icons.error_outline, GeoTone.danger, 'Erro'),
+      SyncState.conflict => (Icons.rate_review_outlined, GeoTone.warn, 'Em revisão'),
     };
+    final error = record.syncState == SyncState.error ? record.syncError : null;
 
-    return ListTile(
-      minVerticalPadding: 12,
-      title: Text(displayCode(record), style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text([
-        recordTitle(record),
-        when,
-        if (showAuthor) record.userName,
-        ?hint,
-      ].join(' · ')),
-      trailing: Icon(icon, color: color),
-      onTap: () => context.push('/record/${record.uuid}'),
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      child: InkWell(
+        onTap: () => context.push('/record/${record.uuid}'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(displayCode(record), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text([recordTitle(record), when, if (showAuthor) record.userName].join(' · '), style: t.bodySmall),
+                if (error != null) ...[
+                  const SizedBox(height: 2),
+                  Text(error, style: t.bodySmall?.copyWith(color: AppTheme.toneText(context, GeoTone.danger))),
+                ],
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  if (record.status == 'draft') const GeoBadge('Rascunho'),
+                  GeoBadge(label, tone: tone, icon: icon),
+                ]),
+              ]),
+            ),
+            Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ]),
+        ),
+      ),
     );
   }
 }

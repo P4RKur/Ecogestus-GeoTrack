@@ -72,7 +72,7 @@ class SyncScreen extends ConsumerWidget {
           ),
           if (status.phase == SyncPhase.failed && status.message != null) ...[
             const SizedBox(height: 12),
-            Text(status.message!, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.danger)),
+            Text(status.message!, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
           const SizedBox(height: 28),
           FilledButton.icon(

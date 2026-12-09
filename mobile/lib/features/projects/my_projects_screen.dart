@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../core/db/app_database.dart';
 import '../../shared/layout.dart';
 import '../../shared/widgets/project_status.dart';
@@ -54,11 +55,26 @@ class MyProjectsScreen extends ConsumerWidget {
                 ),
               ]);
             }
+            final first = user?.name.trim().split(RegExp(r'\s+')).first;
             return ListView.separated(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, bottomScrollInset(context, 16)),
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (_, i) => _ProjectCard(project: list[i]),
+              padding: EdgeInsets.fromLTRB(16, 20, 16, bottomScrollInset(context, 16)),
+              itemCount: list.length + 1,
+              separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 16 : 12),
+              itemBuilder: (_, i) => i == 0
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const GeoEyebrow('Trabalho de campo'),
+                        const SizedBox(height: 4),
+                        Text(first == null || first.isEmpty ? 'Olá!' : 'Olá, $first.',
+                            style: Theme.of(context).textTheme.headlineSmall),
+                        const SizedBox(height: 2),
+                        Text('Escolha o projeto em que vai trabalhar.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            )),
+                      ]),
+                    )
+                  : _ProjectCard(project: list[i - 1]),
             );
           },
         ),
@@ -99,20 +115,21 @@ class _ProjectCard extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(children: [
-            Icon(Icons.folder_outlined, size: 36, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 16),
+            ProjectMonogram(project.codePrefix),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(project.name, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                Text(project.name,
+                    style: t.titleMedium?.copyWith(fontFamily: AppTheme.headingFont, fontWeight: FontWeight.w700)),
                 if (project.location != null) Text(project.location!, style: t.bodySmall),
-                const SizedBox(height: 8),
-                Row(children: [
+                const SizedBox(height: 10),
+                Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   ProjectStatusChip(project.status),
-                  if (mine != null) ...[const Text('  ·  '), Text('$mine meus registos')],
+                  if (mine != null) Text('$mine ${mine == 1 ? 'registo meu' : 'registos meus'}', style: t.bodySmall),
                 ]),
               ]),
             ),
-            const Icon(Icons.chevron_right),
+            Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ]),
         ),
       ),
