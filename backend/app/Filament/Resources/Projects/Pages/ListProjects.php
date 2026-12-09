@@ -12,6 +12,12 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListProjects extends ListRecords
 {
+    use \App\Filament\Support\PageIntro;
+
+    protected static string $eyebrow = 'Operação';
+
+    protected static ?string $intro = 'Planeie, acompanhe e organize as campanhas de recolha.';
+
     protected static string $resource = ProjectResource::class;
 
     protected function getHeaderActions(): array

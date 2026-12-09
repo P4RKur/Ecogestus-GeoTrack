@@ -71,7 +71,7 @@
                     const title = document.createElement('div'); title.textContent = t.label; label.appendChild(title);
                     const a = document.createElement('a'); a.href = t.url; a.textContent = 'Abrir percurso →'; a.style.fontWeight = '600';
                     label.appendChild(a);
-                    L.polyline(t.circuit, { color: '#1B6B4A', weight: 4, opacity: .8 }).bindPopup(label).addTo(tracksLayer);
+                    L.polyline(t.circuit, { color: '#0D806B', weight: 4, opacity: .8 }).bindPopup(label).addTo(tracksLayer);
                     try { if (window.GeoTrackEnds) GeoTrackEnds.addEvents(map, t, { layer: tracksLayer }); } catch (e) { console.warn('Pausas/descargas:', e); }
                     // as setas são um extra: se o script não carregou, o resto do mapa continua
                     try { if (window.GeoTrackArrows) this.gt().arrows.push(GeoTrackArrows.add(map, t.runs)); } catch (e) { console.warn('Setas dos percursos:', e); }

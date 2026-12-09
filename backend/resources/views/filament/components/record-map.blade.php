@@ -12,7 +12,7 @@
             L.tileLayer(@js(config('geotrack.map_tiles_url')), {
                 maxZoom: 19, attribution: @js(config('geotrack.map_tiles_attribution'))
             }).addTo(map);
-            if (p.acc) L.circle([p.lat, p.lng], { radius: p.acc, color: '#1B6B4A', weight: 1, fillOpacity: .12 }).addTo(map);
+            if (p.acc) L.circle([p.lat, p.lng], { radius: p.acc, color: '#0D806B', weight: 1, fillOpacity: .12 }).addTo(map);
             L.marker([p.lat, p.lng]).addTo(map);
         }
      }">

@@ -1,0 +1,518 @@
+/*
+ * Tema do painel GeoTrack, a partir do protótipo Figma (figma/src/index.css).
+ * Cores, raios e tipografia do Figma sobre os componentes do Filament; modo escuro derivado dos mesmos tons.
+ * As paletas (primary/gray/...) vêm do AdminPanelProvider; aqui só forma, tipografia e a barra lateral.
+ * Compilado pelo Vite (npm run build; em produção na etapa "assets" do Dockerfile).
+ */
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+/* Fontes alojadas no próprio servidor (sem pedidos ao Google). */
+@import '@fontsource-variable/dm-sans';
+@import '@fontsource-variable/manrope';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+
+:root {
+    --geo-sidebar: #102b26;
+    --geo-sidebar-active: #1b443b;
+    --geo-sidebar-text: #adc3bd;
+    --geo-sidebar-label: #73958d;
+    --geo-sidebar-accent: #62c6a6;
+    --geo-line: var(--gray-200);
+    --geo-radius: 0.6875rem; /* 11px dos cartões do Figma */
+    --geo-shadow: 0 2px 7px rgb(29 54 47 / 0.025);
+    --geo-display: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, sans-serif;
+}
+
+.dark {
+    --geo-sidebar: #0b1f1b;
+    --geo-sidebar-active: #173a32;
+    --geo-line: rgb(255 255 255 / 0.08);
+}
+
+/* ------------------------------------------------------------------ tipografia */
+
+.fi-header-heading,
+.fi-section-header-heading,
+.fi-wi-stats-overview-stat-value,
+.fi-modal-heading,
+.fi-simple-header-heading,
+.fi-ta-header-heading,
+.geo-display {
+    font-family: var(--geo-display);
+    letter-spacing: -0.02em;
+}
+
+.fi-header-heading {
+    @apply font-extrabold;
+}
+
+.geo-eyebrow {
+    @apply mb-1.5 block text-xs font-extrabold tracking-[0.14em] text-primary-600 uppercase dark:text-primary-400;
+    font-family: var(--font-family);
+}
+
+.fi-header-subheading {
+    @apply text-gray-500 dark:text-gray-400;
+}
+
+/* ------------------------------------------------------------------ barra lateral escura (desktop: altura total, com a marca) */
+
+.fi-sidebar {
+    background: var(--geo-sidebar);
+}
+
+.fi-sidebar-nav {
+    @apply px-4 py-6;
+}
+
+.fi-sidebar-group-label {
+    @apply text-[0.6875rem] font-bold tracking-[0.12em] uppercase;
+    color: var(--geo-sidebar-label);
+}
+
+.fi-sidebar-group-btn .fi-icon,
+.fi-sidebar-group-collapse-btn .fi-icon {
+    color: var(--geo-sidebar-label);
+}
+
+.fi-sidebar-group-collapse-btn:hover {
+    background: rgb(255 255 255 / 0.06);
+}
+
+.fi-sidebar-item-btn {
+    @apply relative rounded-lg px-3 py-2.5;
+    color: var(--geo-sidebar-text);
+
+    & .fi-sidebar-item-label {
+        @apply font-semibold;
+        color: inherit;
+    }
+
+    & .fi-icon {
+        color: inherit;
+    }
+
+    &:hover,
+    &:focus-visible {
+        color: #fff;
+        background: rgb(255 255 255 / 0.055);
+    }
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    color: #fff;
+    background: var(--geo-sidebar-active);
+
+    & .fi-sidebar-item-label,
+    & .fi-icon {
+        color: #fff;
+    }
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset-inline-start: -1rem;
+        top: 0.5625rem;
+        bottom: 0.5625rem;
+        width: 3px;
+        border-radius: 0 2px 2px 0;
+        background: var(--geo-sidebar-accent);
+    }
+}
+
+.fi-sidebar-item-grouped-border {
+    & > div {
+        background: rgb(255 255 255 / 0.15) !important;
+    }
+}
+
+.fi-sidebar .fi-badge {
+    @apply rounded-full ring-0;
+    background: #b9574f;
+    color: #fff;
+}
+
+.fi-sidebar-header {
+    background: var(--geo-sidebar) !important;
+    box-shadow: none !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+.fi-sidebar-close-overlay {
+    @apply bg-gray-950/60;
+}
+
+@media (min-width: 64rem) {
+    /* A barra superior começa à direita da barra lateral, como no Figma. */
+    .fi-body-has-topbar {
+        & .fi-topbar-ctn {
+            margin-inline-start: var(--sidebar-width);
+        }
+
+        & .fi-topbar .fi-logo,
+        & .fi-topbar-start > a {
+            display: none;
+        }
+
+        & .fi-layout {
+            margin-top: calc(-1 * var(--topbar-height));
+        }
+
+        & .fi-main-ctn {
+            padding-top: var(--topbar-height);
+        }
+
+        & .fi-sidebar {
+            top: 0;
+            height: 100dvh;
+        }
+
+        & .fi-sidebar-header {
+            display: flex;
+            height: auto;
+            padding: 1.75rem 1.5rem 0.75rem;
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ barra superior */
+
+.fi-topbar {
+    @apply shadow-none ring-0;
+    border-bottom: 1px solid var(--geo-line);
+    background: rgb(255 255 255 / 0.93);
+    backdrop-filter: blur(12px);
+}
+
+.dark .fi-topbar {
+    background: rgb(12 23 20 / 0.9);
+}
+
+.fi-global-search-field .fi-input-wrp {
+    @apply rounded-lg bg-gray-50 dark:bg-white/5;
+}
+
+/* ------------------------------------------------------------------ marca (resources/views/filament/brand.blade.php) */
+
+.geo-brand {
+    @apply inline-flex items-center gap-3 leading-none whitespace-nowrap;
+    color: var(--gray-900);
+
+    & svg {
+        @apply h-10 w-9 shrink-0 overflow-visible;
+        filter: drop-shadow(0 5px 8px rgb(3 18 14 / 0.18));
+    }
+
+    & .geo-brand-pin {
+        fill: var(--primary-600);
+    }
+
+    & .geo-brand-leaf {
+        fill: #eaf7ed;
+    }
+
+    & .geo-brand-stem {
+        fill: none;
+        stroke: var(--primary-600);
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+
+    & b {
+        display: block;
+        font: 800 1.3125rem/1 var(--geo-display);
+        letter-spacing: -0.03em;
+    }
+
+    & small {
+        display: block;
+        margin-top: 0.3rem;
+        font: 700 0.5625rem/1 var(--geo-display);
+        letter-spacing: 0.33em;
+        color: var(--primary-700);
+    }
+}
+
+.dark .geo-brand,
+.fi-sidebar .geo-brand {
+    color: #fff;
+
+    & .geo-brand-pin {
+        fill: #48bd9b;
+    }
+
+    & .geo-brand-stem {
+        stroke: #0d806b;
+    }
+
+    & small {
+        color: #8db0a8;
+    }
+}
+
+/* ------------------------------------------------------------------ superfícies: cartões, secções, tabelas */
+
+.fi-section:not(.fi-section-not-contained),
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat,
+.fi-wi-chart .fi-section,
+.fi-fo-repeater-item,
+.fi-in-repeatable-item {
+    border-radius: var(--geo-radius);
+    box-shadow: var(--geo-shadow);
+    --tw-ring-color: var(--geo-line);
+}
+
+.fi-wi-stats-overview-stat {
+    & .fi-wi-stats-overview-stat-label {
+        @apply text-sm font-semibold text-gray-500 dark:text-gray-400;
+    }
+
+    & .fi-wi-stats-overview-stat-value {
+        @apply text-3xl font-extrabold;
+    }
+
+    & .fi-wi-stats-overview-stat-label-ctn > .fi-icon {
+        @apply size-9 rounded-lg p-2 text-primary-600 dark:text-primary-400;
+        background: color-mix(in oklab, var(--primary-600) 9%, transparent);
+    }
+}
+
+.fi-ta-header-cell {
+    @apply bg-gray-50/70 py-3 text-xs font-bold tracking-[0.04em] text-gray-500 uppercase dark:bg-white/[0.02] dark:text-gray-400;
+
+    & .fi-ta-header-cell-sort-btn {
+        @apply uppercase;
+    }
+}
+
+.fi-ta-row {
+    @apply transition-colors;
+
+    &:hover {
+        @apply bg-gray-50/60 dark:bg-white/[0.02];
+    }
+}
+
+/* Estados com ponto, como os badges do Figma (tabelas e fichas). */
+.fi-ta-cell .fi-badge,
+.fi-in-entry .fi-badge {
+    @apply rounded-full font-bold;
+
+    &::before {
+        content: '';
+        @apply size-1.5 shrink-0 rounded-full bg-current;
+    }
+}
+
+/* ------------------------------------------------------------------ botões, separadores, campos */
+
+.fi-btn {
+    @apply rounded-lg font-semibold;
+}
+
+.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-link) {
+    box-shadow: 0 5px 14px rgb(13 128 107 / 0.18);
+}
+
+.fi-tabs {
+    @apply rounded-xl;
+    box-shadow: var(--geo-shadow);
+}
+
+.fi-tabs-item.fi-active {
+    @apply bg-primary-50 dark:bg-primary-400/10;
+
+    & .fi-tabs-item-label {
+        @apply text-primary-700 dark:text-primary-300;
+    }
+}
+
+.fi-input-wrp {
+    @apply rounded-lg;
+}
+
+.fi-pagination-item.fi-active .fi-pagination-item-btn {
+    @apply bg-primary-600 text-white;
+
+    & .fi-pagination-item-label {
+        @apply text-white;
+    }
+}
+
+/* ------------------------------------------------------------------ autenticação (login, recuperar palavra-passe) */
+
+.fi-simple-layout {
+    background:
+        radial-gradient(60rem 30rem at 100% 0%, color-mix(in oklab, var(--primary-600) 10%, transparent), transparent),
+        var(--gray-50);
+}
+
+.dark .fi-simple-layout {
+    background:
+        radial-gradient(60rem 30rem at 100% 0%, color-mix(in oklab, var(--primary-500) 14%, transparent), transparent),
+        var(--gray-950);
+}
+
+.fi-simple-main {
+    border-radius: 1rem;
+    box-shadow: 0 18px 50px rgb(16 43 38 / 0.08);
+    --tw-ring-color: var(--geo-line);
+}
+
+/* ------------------------------------------------------------------ painel: cartões e estado da operação */
+
+/* Ícone em quadrado à direita do rótulo, como os stat-card do Figma. */
+.fi-wi-stats-overview-stat-label-ctn {
+    @apply flex-row-reverse justify-between;
+}
+
+.geo-status-summary {
+    @apply flex items-center gap-4 pb-4;
+
+    & b {
+        @apply block text-base font-extrabold text-gray-950 dark:text-white;
+    }
+
+    & p {
+        @apply mt-0.5 text-sm text-gray-500 dark:text-gray-400;
+    }
+}
+
+.geo-status-ring {
+    @apply grid size-14 shrink-0 place-items-center rounded-full text-warning-600 dark:text-warning-400;
+    border: 5px solid color-mix(in oklab, var(--warning-500) 30%, transparent);
+    background: color-mix(in oklab, var(--warning-500) 8%, transparent);
+
+    &.geo-status-ring-ok {
+        @apply text-primary-600 dark:text-primary-400;
+        border-color: var(--primary-600);
+        background: color-mix(in oklab, var(--primary-600) 8%, transparent);
+    }
+}
+
+.geo-status-list {
+    @apply divide-y divide-gray-100 border-t border-gray-100 dark:divide-white/5 dark:border-white/5;
+
+    & li {
+        @apply flex items-center justify-between gap-3 py-3 text-sm text-gray-600 dark:text-gray-300;
+    }
+
+    & li > span {
+        @apply flex items-center gap-2.5;
+    }
+
+    & b {
+        @apply font-semibold text-gray-950 dark:text-white;
+    }
+}
+
+.geo-status-ok {
+    @apply text-xs font-bold! text-gray-400! dark:text-gray-500!;
+}
+
+.geo-status-link {
+    @apply text-xs font-bold text-primary-600 hover:underline dark:text-primary-400;
+}
+
+.geo-dot {
+    @apply inline-block size-2 shrink-0 rounded-full bg-primary-500;
+
+    &.geo-dot-warning {
+        @apply bg-warning-500;
+    }
+
+    &.geo-dot-danger {
+        @apply bg-danger-500;
+    }
+}
+
+/* ------------------------------------------------------------------ projetos: monograma (ProjectMonogram) */
+
+.geo-monogram {
+    @apply grid size-9 shrink-0 place-items-center rounded-lg text-xs font-extrabold text-white;
+    font-family: var(--geo-display);
+
+    &.geo-monogram-lg {
+        @apply size-12 rounded-xl text-sm;
+    }
+}
+
+.geo-project {
+    @apply flex items-center gap-3;
+
+    & b {
+        @apply block font-bold text-gray-950 dark:text-white;
+    }
+
+    & small {
+        @apply mt-0.5 block text-xs text-gray-500 dark:text-gray-400;
+    }
+}
+
+/* ------------------------------------------------------------------ pessoas (Person::chip) */
+
+.geo-person {
+    @apply inline-flex items-center gap-2;
+
+    & i {
+        @apply grid size-7 shrink-0 place-items-center rounded-full bg-primary-50 text-[0.625rem] font-bold text-primary-700 not-italic dark:bg-primary-400/15 dark:text-primary-300;
+    }
+}
+
+/* ------------------------------------------------------------------ projetos em cartões (ProjectsTable) */
+
+.fi-ta-content-grid .fi-ta-record {
+    border-radius: var(--geo-radius);
+    box-shadow: var(--geo-shadow);
+    @apply transition hover:-translate-y-0.5 hover:shadow-md;
+}
+
+.geo-project-card {
+    @apply flex h-full w-full flex-col p-1;
+
+    & h3 {
+        @apply text-lg font-extrabold text-gray-950 dark:text-white;
+    }
+
+    & p {
+        @apply mt-1.5 line-clamp-2 text-sm text-gray-500 dark:text-gray-400;
+    }
+
+    & .geo-eyebrow {
+        @apply mb-1 text-[0.6875rem];
+    }
+}
+
+.geo-project-card-top {
+    @apply mb-4 flex items-start justify-between;
+}
+
+.geo-project-card-stats {
+    @apply mt-auto grid grid-cols-3 gap-2 border-t border-gray-100 pt-4 dark:border-white/5;
+
+    & dt {
+        @apply text-xs text-gray-500 dark:text-gray-400;
+    }
+
+    & dd {
+        @apply text-base font-bold text-gray-950 dark:text-white;
+        font-family: var(--geo-display);
+    }
+}
+
+.geo-project-card-stats:first-child,
+.geo-project-card p + .geo-project-card-stats,
+.geo-project-card h3 + .geo-project-card-stats {
+    @apply mt-5;
+}
+
+.geo-project-card-foot {
+    @apply mt-4 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400;
+}
+
+.geo-project-card-link {
+    @apply font-bold text-primary-600 dark:text-primary-400;
+}

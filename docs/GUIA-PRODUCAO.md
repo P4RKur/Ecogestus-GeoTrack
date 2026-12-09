@@ -294,7 +294,8 @@ O primeiro é o `APP_KEY`, o segundo o `DB_PASSWORD`. Preencha (marque como *Sec
 
 ### 9.5 Primeiro arranque
 
-*Deploy*. Acompanhe em *Logs*/*Deployments*: a primeira construção demora 5–10 minutos. No fim, os 4 serviços
+*Deploy*. Acompanhe em *Logs*/*Deployments*: a primeira construção demora 5–10 minutos (inclui compilar o tema do
+painel numa etapa Node, no próprio `Dockerfile`; não é preciso Node no servidor). No fim, os 4 serviços
 ficam *Running (healthy)*. O serviço **app** aplica sozinho as migrações (cria as tabelas, vazias).
 
 Abra `https://geotrack.ecogestus.com/admin` — deve aparecer o ecrã de login do GeoTrack (ainda sem contas).

@@ -13,6 +13,12 @@ use UnitEnum;
 /** Exportações (ponto 30): um, vários ou todos os projetos. */
 class Exports extends Page
 {
+    use \App\Filament\Support\PageIntro;
+
+    protected static string $eyebrow = 'Dados de campo';
+
+    protected static ?string $intro = 'Descarregue os dados recolhidos para análise e relatórios.';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowDownTray;
 
     protected static string|UnitEnum|null $navigationGroup = 'Trabalho de campo';

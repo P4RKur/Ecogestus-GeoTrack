@@ -37,7 +37,7 @@ class MapExporter
         'geojson' => 'GeoJSON (.geojson)',
     ];
 
-    private const BRAND = '1B6B4A';
+    private const BRAND = '0D806B'; // verde do tema (protótipo Figma)
 
     private const STOP = 'C8741E';
 

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Records\Tables;
 
 use App\Filament\Resources\Records\RecordResource;
 use App\Filament\Support\AnswersFilter;
+use App\Filament\Support\Person;
 use App\Models\Project;
 use App\Models\Record;
 use Filament\Actions\ViewAction;
@@ -22,27 +23,28 @@ class RecordsTable
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query
-                ->with(['project:id,uuid,name,code_prefix', 'user:id,name'])
+                ->with(['project:id,uuid,name,code_prefix', 'user:id,name,initials'])
                 ->withCount('photos'))
             ->columns(array_values(array_filter([
+                // Código e local juntos, como no Figma ("Código / localização"); a pesquisa cobre os dois.
                 TextColumn::make('code')
-                    ->label('Código')
-                    ->searchable()
-                    ->sortable()
-                    ->weight('bold')
-                    ->placeholder('—'),
-                $withProject ? TextColumn::make('project.name')->label('Projeto')->sortable()->limit(30)->tooltip(fn (Record $r) => $r->project->name) : null,
-                TextColumn::make('title')
-                    ->label('Local')
-                    ->state(fn (Record $r) => self::title($r))
+                    ->label('Código / local')
                     ->searchable(query: fn (Builder $query, string $search) => $query->where(fn ($w) => $w
-                        ->whereRaw("form_data->>'estabelecimento' ilike ?", ["%{$search}%"])
+                        ->where('code', 'ilike', "%{$search}%")
+                        ->orWhereRaw("form_data->>'estabelecimento' ilike ?", ["%{$search}%"])
                         ->orWhereRaw("form_data->>'horeca_nome' ilike ?", ["%{$search}%"])
                         ->orWhereRaw("form_data->>'localidade' ilike ?", ["%{$search}%"])
-                        ->orWhereRaw("form_data->>'codigo_contentor' ilike ?", ["%{$search}%"]))),
-                TextColumn::make('user.name')->label('Técnico')->sortable(),
+                        ->orWhereRaw("form_data->>'codigo_contentor' ilike ?", ["%{$search}%"])))
+                    ->sortable()
+                    ->weight('bold')
+                    ->placeholder('—')
+                    ->description(fn (Record $r) => ($t = self::title($r)) === '—' ? null : $t),
+                $withProject ? TextColumn::make('project.name')->label('Projeto')->sortable()->limit(28)->tooltip(fn (Record $r) => $r->project->name)->toggleable() : null,
+                TextColumn::make('user.name')->label('Técnico')->sortable()
+                    ->formatStateUsing(fn (Record $r) => Person::chip($r->user))
+                    ->html(),
                 TextColumn::make('client_created_at')->label('Data')->dateTime('d/m/Y H:i')->sortable(),
-                TextColumn::make('photos_count')->label('Fotos')->alignCenter(),
+                TextColumn::make('photos_count')->label('Fotos')->icon('heroicon-m-camera')->iconColor('gray'),
                 TextColumn::make('gps_accuracy')->label('GPS')
                     ->formatStateUsing(fn ($state, Record $r) => $state === null ? '—' : '±'.round($state).' m'.($r->location_source === 'manual' ? ' (manual)' : ''))
                     ->color(fn ($state) => match (true) {
@@ -52,16 +54,21 @@ class RecordsTable
                         default => 'danger',
                     })
                     ->toggleable(),
+                // Um só estado, como no Figma: o conflito por resolver e o apagado têm prioridade.
                 TextColumn::make('status')->label('Estado')->badge()
-                    ->formatStateUsing(fn ($state) => $state === 'draft' ? 'Rascunho' : 'Completo')
-                    ->color(fn ($state) => $state === 'draft' ? 'gray' : 'success')
-                    ->toggleable(),
-                TextColumn::make('has_conflict')->label('Conflito')
-                    ->badge()
-                    ->color('warning')
-                    ->icon('heroicon-o-exclamation-triangle')
-                    ->formatStateUsing(fn ($state) => $state ? 'Por resolver' : null)
-                    ->placeholder(''),
+                    ->state(fn (Record $r) => self::state($r))
+                    ->formatStateUsing(fn (string $state) => match ($state) {
+                        'deleted' => 'Apagado',
+                        'conflict' => 'Conflito',
+                        'draft' => 'Rascunho',
+                        default => 'Completo',
+                    })
+                    ->color(fn (string $state) => match ($state) {
+                        'deleted' => 'gray',
+                        'conflict' => 'danger',
+                        'draft' => 'warning',
+                        default => 'success',
+                    }),
             ])))
             ->defaultSort('client_created_at', 'desc')
             ->filters(array_values(array_filter([
@@ -83,10 +90,20 @@ class RecordsTable
             ])))
             ->filtersFormColumns(2)
             ->filtersFormWidth('3xl')
-            ->recordActions([ViewAction::make()])
+            ->recordActions([ViewAction::make()->iconButton()->icon('heroicon-o-eye')])
             ->recordUrl(fn (Record $r) => RecordResource::getUrl('view', ['record' => $r]))
             ->emptyStateHeading('Sem registos')
             ->emptyStateDescription('Os registos aparecem aqui quando os técnicos sincronizam.');
+    }
+
+    public static function state(Record $r): string
+    {
+        return match (true) {
+            $r->trashed() => 'deleted',
+            (bool) $r->has_conflict => 'conflict',
+            $r->status === 'draft' => 'draft',
+            default => 'complete',
+        };
     }
 
     public static function title(Record $r): string

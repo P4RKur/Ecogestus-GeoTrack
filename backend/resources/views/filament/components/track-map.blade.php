@@ -31,7 +31,7 @@
                 const parts = @js($parts);
                 // linha completa (invisível) só para o enquadramento; desenha-se o circuito por troços
                 const route = L.polyline(line, { opacity: 0, interactive: false }).addTo(map);
-                L.polyline(parts.circuit.length ? parts.circuit : [line], { color: '#1B6B4A', weight: 5, opacity: .9 }).addTo(map);
+                L.polyline(parts.circuit.length ? parts.circuit : [line], { color: '#0D806B', weight: 5, opacity: .9 }).addTo(map);
                 try { if (window.GeoTrackEnds) GeoTrackEnds.addEvents(map, parts); } catch (e) { console.warn('Pausas/descargas:', e); }
                 stops.forEach(s => {
                     const el = document.createElement('span'); el.textContent = s.label;

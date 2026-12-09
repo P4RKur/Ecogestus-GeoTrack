@@ -8,6 +8,14 @@ use Filament\Resources\Pages\ManageRecords;
 
 class ManageUsers extends ManageRecords
 {
+    use \App\Filament\Support\PageIntro;
+
+    protected static string $eyebrow = 'Administração';
+
+    protected static ?string $intro = 'Contas de acesso ao painel e à app.';
+
+    protected static ?string $title = 'Equipa';
+
     protected static string $resource = UserResource::class;
 
     protected function getHeaderActions(): array

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Users;
 
 use App\Enums\UserRole;
 use App\Filament\Resources\Users\Pages\ManageUsers;
+use App\Filament\Support\Person;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use BackedEnum;
@@ -65,7 +66,8 @@ class UserResource extends Resource
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->withCount('projects'))
             ->columns([
-                TextColumn::make('name')->label('Nome')->searchable()->sortable(),
+                TextColumn::make('name')->label('Nome')->searchable()->sortable()
+                    ->formatStateUsing(fn (User $record) => Person::chip($record))->html(),
                 TextColumn::make('email')->label('Email')->searchable(),
                 TextColumn::make('role')->label('Perfil')->badge()
                     ->formatStateUsing(fn (UserRole $state) => $state->label())

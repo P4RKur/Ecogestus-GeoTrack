@@ -3,6 +3,8 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\EditPassword;
+use App\Filament\Support\GeoColors;
+use Filament\FontProviders\LocalFontProvider;
 use App\Http\Middleware\RequirePasswordChange;
 use App\Http\Middleware\RestrictPanelHost;
 use Filament\Http\Middleware\Authenticate;
@@ -34,14 +36,21 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('EcoGestus GeoTrack')
             ->brandLogo(fn () => view('filament.brand'))
             ->darkModeBrandLogo(fn () => view('filament.brand', ['dark' => true]))
-            ->brandLogoHeight('2rem')
-            ->favicon(fn () => asset('favicon.png')) // gerado em cada pedido (https atrás do proxy)
-            // Verde EcoGestus como acento; o resto neutro (ponto 28: "sustentável sem exagerar").
+            ->brandLogoHeight('2.5rem')
+            ->favicon(fn () => asset('favicon.svg')) // gerado em cada pedido (https atrás do proxy)
+            // Tema do protótipo Figma (docs/ANALISE-RENOVACAO.md, fase 3): cores aqui, forma e tipografia no theme.css.
             ->colors([
-                'primary' => Color::hex('#1B6B4A'),
-                'gray' => Color::Slate,
+                'primary' => GeoColors::primary(),
+                'gray' => GeoColors::gray(),
+                'danger' => Color::hex('#c44f48'),
+                'warning' => Color::hex('#ca8225'),
+                'info' => Color::hex('#2f78b7'),
+                'success' => GeoColors::primary(),
             ])
-            ->sidebarCollapsibleOnDesktop()
+            ->font('DM Sans Variable', provider: LocalFontProvider::class) // alojada no servidor (theme.css)
+            ->viteTheme('resources/css/filament/admin/theme.css')
+            // Barra lateral fixa, sem recolher no desktop, como no Figma (o tema prende-a à altura total).
+            ->sidebarWidth('16rem')
             ->navigationGroups([
                 NavigationGroup::make('Trabalho de campo'),
                 NavigationGroup::make('Administração'),

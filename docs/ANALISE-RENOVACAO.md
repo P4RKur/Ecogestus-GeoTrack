@@ -175,6 +175,25 @@ App (base de dados local v4; 74 testes a passar, 10 novos em `test/sync_problems
 - Ressincronização por `sync_epoch`: apaga só registos já sincronizados e sem fotos por enviar, e volta a pedi-los;
   o que está por enviar, recusado ou em conflito nunca é tocado.
 
+## Fase 3 — feito (9 dez 2026)
+
+Só apresentação: nenhuma migração, nenhum dado alterado. 185 testes a passar (4 novos em `DashboardTest`).
+
+- **Tema do painel** (`resources/css/filament/admin/theme.css`, Vite + Tailwind): cores do Figma
+  (`app/Filament/Support/GeoColors.php`, verde `#0D806B`), barra lateral escura com o novo logótipo, cabeçalhos
+  com "sobretítulo", cartões, tabelas e etiquetas do protótipo. Modo escuro mantido com as mesmas cores.
+  Fontes DM Sans e Manrope alojadas no próprio servidor (sem Google Fonts).
+- **Painel**: saudação, 4 indicadores com tendência semanal, gráfico de atividade (7/30 dias), "Estado da operação"
+  (conflitos, rascunhos, fotografias por receber há mais de 1 dia, técnicos sem sincronizar há mais de 3 dias) e
+  projetos em curso. Tudo com dados reais; o que o Figma mostra sem dados (metas, presença online, etc.) ficou de fora.
+- **Correção**: as contagens "hoje / últimos 7 dias" usam a data de recolha (`client_created_at`) e não a de chegada
+  ao servidor, que dava números errados depois de sincronizações atrasadas.
+- **Registos**: uma só etiqueta de estado (Eliminado › Conflito › Rascunho › Completo). Antes, a coluna Conflito
+  mostrava a etiqueta em todas as linhas. Técnico com iniciais; já não é preciso deslocar a tabela na horizontal.
+- **Projetos** em cartões (pesquisa e ordenação mantidas); **Percursos** e **Equipa** simplificados.
+- Favicon (SVG, PNG, ICO, ícone Apple) com o novo logótipo. O ícone da app fica para a fase 4.
+- **Produção**: o `Dockerfile` tem uma etapa Node que compila o tema; não é preciso Node no servidor.
+
 ## 5. Plano proposto (por fases, cada uma entregável sozinha)
 
 1. **Correções críticas sem mudança visual**: migração Drift, lost update do painel, tokens, trustProxies, injeção em exportações, 500s do push/fotos, release da app (URL/assinatura/backup).

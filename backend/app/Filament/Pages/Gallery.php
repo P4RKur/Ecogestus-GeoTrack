@@ -19,6 +19,12 @@ use UnitEnum;
 /** Todas as fotografias guardadas, em miniaturas com o código do registo por baixo. */
 class Gallery extends Page
 {
+    use \App\Filament\Support\PageIntro;
+
+    protected static string $eyebrow = 'Dados de campo';
+
+    protected static ?string $intro = 'Fotografias recolhidas no terreno, por projeto e por dia.';
+
     use WithPagination;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPhoto;

@@ -34,10 +34,12 @@ class TracksPanelTest extends TestCase
 
         $this->actingAs($this->admin());
 
-        Livewire::test(ListTracks::class)->assertOk()->assertCanSeeTableRecords([$track])->assertSee('15 min')->assertSee('4 min 50 s');
+        // "Em movimento" e "Parado" estão escondidos por omissão na lista (fase 3) e aparecem na ficha
+        Livewire::test(ListTracks::class)->assertOk()->assertCanSeeTableRecords([$track])->assertSee('15 min');
 
         Livewire::test(ViewTrack::class, ['record' => $track->getRouteKey()])
             ->assertOk()
+            ->assertSee('4 min 50 s')
             ->assertSee('Carlos Neto')
             ->assertSee('Parado')
             ->assertSee('Em movimento');

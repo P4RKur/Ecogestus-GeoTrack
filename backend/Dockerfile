@@ -1,6 +1,6 @@
 # EcoGestus GeoTrack — imagem de produção (Coolify; ver docs/GUIA-PRODUCAO.md).
 # PHP 8.3 + Nginx (serversideup/php, Debian), extensões do Laravel/Filament e cliente PostgreSQL 16 (cópias de segurança).
-FROM serversideup/php:8.3-fpm-nginx
+FROM serversideup/php:8.3-fpm-nginx AS app
 
 USER root
 RUN install-php-extensions intl gd bcmath exif \
@@ -32,3 +32,19 @@ COPY --chown=www-data:www-data . .
 RUN composer dump-autoload --optimize --no-dev \
     && php artisan package:discover --ansi \
     && php artisan filament:assets
+
+# Tema do painel (protótipo Figma): Vite + Tailwind. Precisa do CSS do Filament, que vem em vendor/ (etapa "app").
+FROM node:22-bookworm-slim AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY vite.config.js ./
+COPY resources ./resources
+COPY app/Filament ./app/Filament
+COPY --from=app /var/www/html/vendor/filament ./vendor/filament
+COPY --from=app /var/www/html/vendor/laravel/framework/src/Illuminate/Pagination/resources/views ./vendor/laravel/framework/src/Illuminate/Pagination/resources/views
+RUN npm run build
+
+# Imagem final: a da etapa "app" com o CSS/fontes compilados em public/build.
+FROM app
+COPY --from=assets --chown=www-data:www-data /app/public/build ./public/build

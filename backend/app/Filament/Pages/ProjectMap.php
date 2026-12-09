@@ -25,6 +25,12 @@ use UnitEnum;
 /** Mapa por projeto (ponto 20): por omissão, só os registos do projeto selecionado. */
 class ProjectMap extends Page
 {
+    use \App\Filament\Support\PageIntro;
+
+    protected static string $eyebrow = 'Dados de campo';
+
+    protected static ?string $intro = 'Registos e percursos de cada projeto no mapa.';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMap;
 
     protected static string|UnitEnum|null $navigationGroup = 'Trabalho de campo';

@@ -14,7 +14,7 @@
         .gt-thumb { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .5rem; border: 1px solid rgba(127, 127, 127, .25); background: rgba(127, 127, 127, .12); transition: transform .12s ease, box-shadow .12s ease; }
         .gt-tile:hover .gt-thumb, .gt-tile:focus-visible .gt-thumb { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
         .gt-tile:focus-visible { outline: none; }
-        .gt-tile:focus-visible .gt-thumb { outline: 2px solid #1B6B4A; outline-offset: 2px; }
+        .gt-tile:focus-visible .gt-thumb { outline: 2px solid #0D806B; outline-offset: 2px; }
         .gt-caption { font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .gt-empty { padding: 3rem 1rem; text-align: center; opacity: .7; border: 1px dashed rgba(127, 127, 127, .35); border-radius: .75rem; }
         .gt-box { position: fixed; inset: 0; z-index: 60; background: rgba(10, 12, 14, .9); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3.5rem 1rem 1.25rem; color: #fff; }
@@ -25,7 +25,7 @@
         .gt-box-btn { position: absolute; background: rgba(255, 255, 255, .12); color: #fff; border: 0; border-radius: 999px; width: 2.75rem; height: 2.75rem; font-size: 1.5rem; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
         .gt-box-btn:hover { background: rgba(255, 255, 255, .25); }
         .gt-box-btn[disabled] { opacity: .3; cursor: default; }
-        .gt-box-link { margin-top: .4rem; color: #fff; font-weight: 600; font-size: .875rem; background: #1B6B4A; padding: .45rem .9rem; border-radius: .5rem; text-decoration: none; }
+        .gt-box-link { margin-top: .4rem; color: #fff; font-weight: 600; font-size: .875rem; background: #0D806B; padding: .45rem .9rem; border-radius: .5rem; text-decoration: none; }
         .gt-box-link:hover { background: #22845b; }
         @media (max-width: 640px) {
             .gt-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 1rem .75rem; }

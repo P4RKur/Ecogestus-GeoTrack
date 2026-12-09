@@ -23,8 +23,17 @@ cd ../backend
 composer install
 cp .env.example .env && php artisan key:generate
 php artisan migrate --seed
+npm ci && npm run build                    # tema do painel (CSS + fontes em public/build)
 php artisan serve                          # http://localhost:8000/admin
 php artisan test
+```
+
+O tema do painel (`resources/css/filament/admin/theme.css`, cores em `app/Filament/Support/GeoColors.php`) segue o
+protótipo Figma. Depois de alterar o CSS ou as vistas do painel, volte a correr `npm run build`. Se o Windows
+bloquear os binários do Vite (Smart App Control), compile em Docker:
+
+```bash
+docker run --rm -v "%cd%:/app" -v geotrack-backend-node:/app/node_modules -w /app node:22-bookworm-slim sh -c "npm ci && npx vite build"
 ```
 
 ## Painel administrativo
