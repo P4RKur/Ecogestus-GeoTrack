@@ -74,6 +74,16 @@ class ApiClient {
   Future<Map<String, dynamic>> push({required String deviceId, required List<Map<String, dynamic>> records}) =>
       _post('/sync/push', {'device_id': deviceId, 'records': records});
 
+  /// Endereço temporário (30 min) de uma foto que está no servidor (de um colega, ou própria já sem o original).
+  Future<String> photoUrl(String uuid, {bool thumb = false}) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/photos/$uuid/url', queryParameters: {if (thumb) 'thumb': 1});
+      return res.data!['url'] as String;
+    } on DioException catch (e) {
+      throw _map(e);
+    }
+  }
+
   /// Um percurso finalizado (docs/PERCURSOS.md). Recusado → [ValidationFailure] com o motivo.
   Future<Map<String, dynamic>> pushTrack(Map<String, dynamic> track) => _post('/tracks', track);
 

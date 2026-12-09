@@ -95,6 +95,14 @@ Resposta:
   arquivado, voltou a rascunho) deve ser retirado do dispositivo — só depois de todos os seus registos locais estarem sincronizados.
 - `forms` só inclui versões que o dispositivo ainda não conhece.
 - `records` é incremental por projeto; repetir o pull com os `cursors` devolvidos enquanto `has_more` for `true`.
+- `projects[].sync_epoch` (inteiro, começa em 0) sobe quando o que o dispositivo deve ter do projeto muda sem que os
+  registos mudem: visibilidade da equipa (`technicians_see_all_records`), papel do utilizador, registos movidos para
+  outro projeto. Se for diferente do último guardado, o dispositivo **apaga os registos já sincronizados desse
+  projeto** (nunca os que tem por enviar, em erro ou em conflito), põe o cursor a 0 e volta a descarregar.
+  Clientes antigos ignoram o campo.
+
+Alterações na equipa: quem é removido de um projeto ou passa a Consulta continua a poder enviar registos com
+`client_created_at` (e percursos com `started_at`) **anteriores** à alteração; os posteriores são `forbidden`.
 
 ### GET `/photos/{uuid}/url?thumb=1`
 

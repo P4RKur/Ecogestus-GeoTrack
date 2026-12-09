@@ -53,6 +53,24 @@ class Project extends Model
         return ['uuid'];
     }
 
+    /** Mudar quem vê os registos da equipa obriga as apps a voltar a descarregar o projeto (sync_epoch). */
+    protected static function booted(): void
+    {
+        static::saving(function (Project $project) {
+            if (! $project->exists || ! $project->isDirty('settings')) {
+                return;
+            }
+
+            $key = 'technicians_see_all_records';
+            $before = (json_decode((string) $project->getRawOriginal('settings'), true) ?: [])[$key] ?? self::DEFAULT_SETTINGS[$key];
+            $after = ($project->settings ?? [])[$key] ?? self::DEFAULT_SETTINGS[$key];
+
+            if ((bool) $before !== (bool) $after) {
+                $project->sync_epoch = (int) $project->sync_epoch + 1;
+            }
+        });
+    }
+
     public function members(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'project_users')

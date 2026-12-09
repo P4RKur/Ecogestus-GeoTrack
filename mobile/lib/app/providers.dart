@@ -14,6 +14,7 @@ import '../core/db/records_repository.dart';
 import '../core/forms/form_schema.dart';
 import '../core/db/tracks_repository.dart';
 import '../core/location/location_hub.dart';
+import '../core/media/photo_storage.dart';
 import '../core/tracking/tracking_controller.dart';
 import '../core/sync/pull_service.dart';
 import '../core/sync/push_service.dart';
@@ -88,6 +89,7 @@ class AuthController extends AsyncNotifier<Session?> {
             'Este telemóvel tem registos de ${previous.name} por sincronizar. Entre primeiro com essa conta.');
       }
       await db.wipe();
+      await PhotoStorage.deleteAll();
     }
 
     await store.save(session);
@@ -115,6 +117,7 @@ class AuthController extends AsyncNotifier<Session?> {
     }
     await ref.read(sessionStoreProvider).clear();
     await db.wipe();
+    await PhotoStorage.deleteAll(); // as fotografias também saem do telemóvel (antes ficavam órfãs)
     state = const AsyncData(null);
     return true;
   }
@@ -197,8 +200,10 @@ class SyncController extends Notifier<SyncStatus> {
       if (results.any((r) => r != ConnectivityResult.none)) syncNow();
     });
     final lifecycle = AppLifecycleListener(onResume: syncNow);
+    // Itens recusados pelo servidor NÃO voltam a ir sozinhos (docs/API.md): só no "Sincronizar agora",
+    // ao entrar na app, ou pelo ecrã Problemas.
     final timer = Timer.periodic(const Duration(minutes: 5), (_) async {
-      if (await ref.read(databaseProvider).hasUnsyncedData()) syncNow(retryErrors: true);
+      if (await ref.read(databaseProvider).hasUnsyncedData()) syncNow();
     });
     ref.onDispose(() {
       sub.cancel();
@@ -261,6 +266,13 @@ class SyncController extends Notifier<SyncStatus> {
       state = state.copyWith(phase: SyncPhase.running, stage: SyncStage.download);
       await PullService(db, api, userUuid: session.user.uuid).pullAll();
 
+      // originais enviados há mais de 30 dias saem do telemóvel (a app passa a mostrar a foto do servidor)
+      try {
+        await db.cleanUploadedPhotos();
+      } catch (e) {
+        debugPrint('Limpeza de fotografias falhou: $e');
+      }
+
       state = state.copyWith(phase: SyncPhase.idle, lastSuccess: DateTime.now());
       _failures = 0;
       _retry?.cancel();
@@ -287,7 +299,7 @@ class SyncController extends Notifier<SyncStatus> {
     final delay = _backoff[_failures.clamp(0, _backoff.length - 1)];
     _failures++;
     _retry?.cancel();
-    _retry = Timer(delay, () => syncNow(retryErrors: true));
+    _retry = Timer(delay, syncNow);
   }
 }
 

@@ -19,6 +19,10 @@ class Projects extends Table {
   TextColumn get myRole => text().nullable()();
   DateTimeColumn get syncedAt => dateTime()();
 
+  /// Último `sync_epoch` recebido; se o servidor mandar outro, os registos já sincronizados do projeto voltam a
+  /// ser descarregados (docs/API.md). Nulo = ainda não recebido (instalação anterior à v4).
+  IntColumn get syncEpoch => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {uuid};
 }
@@ -97,7 +101,9 @@ class Photos extends Table {
   TextColumn get recordUuid => text()();
   TextColumn get projectUuid => text()();
 
-  /// Ficheiro no armazenamento da app; nulo para fotos de colegas ainda não descarregadas.
+  /// Ficheiro no armazenamento da app, relativo à pasta de documentos (ex.: `photos/<registo>/<foto>.jpg`; instalações
+  /// antigas têm caminhos absolutos — ver PhotoStorage.file). Nulo para fotos de colegas e para fotos enviadas há
+  /// mais de 30 dias (o original apaga-se do telemóvel; vê-se a do servidor).
   TextColumn get localPath => text().nullable()();
   IntColumn get position => integer().withDefault(const Constant(0))();
   BoolColumn get isPrimary => boolean().withDefault(const Constant(false))();
@@ -112,6 +118,13 @@ class Photos extends Table {
   /// O servidor já tem o ficheiro.
   BoolColumn get uploaded => boolean().withDefault(const Constant(false))();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  /// Quando o envio foi confirmado neste telemóvel (conta os 30 dias até apagar o original).
+  DateTimeColumn get uploadedAt => dateTime().nullable()();
+
+  /// Recusa definitiva do servidor ao enviar o ficheiro (forbidden | checksum_mismatch): não se repete sozinho;
+  /// aparece no ecrã Problemas para reenviar ou descartar.
+  TextColumn get uploadError => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {uuid};

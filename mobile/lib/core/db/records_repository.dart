@@ -69,7 +69,7 @@ class RecordsRepository {
                 uuid: p.uuid,
                 recordUuid: uuid,
                 projectUuid: project.uuid,
-                localPath: Value(p.stored.path),
+                localPath: Value(p.stored.relativePath),
                 position: Value(i),
                 isPrimary: Value(i == 0),
                 latitude: Value(p.fix?.latitude),

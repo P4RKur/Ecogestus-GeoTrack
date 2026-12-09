@@ -8,18 +8,55 @@ import 'package:path_provider/path_provider.dart';
 class StoredPhoto {
   const StoredPhoto({required this.path, required this.sha256, this.width, this.height});
 
+  /// Caminho absoluto (para mostrar já no ecrã de captura).
   final String path;
   final String sha256;
   final int? width;
   final int? height;
+
+  /// O que se guarda na base de dados: relativo à pasta de documentos, que no iOS muda de sítio a cada atualização.
+  String get relativePath => PhotoStorage.relative(path);
 }
 
-/// Guarda fotografias na pasta de documentos da app (o sistema não a limpa,
-/// ao contrário da cache). O ficheiro só é apagado depois de o servidor confirmar o upload.
+/// Guarda fotografias na pasta de documentos da app (o sistema não a limpa, ao contrário da cache).
+/// O original fica [keepAfterUpload] depois de o servidor confirmar o envio e depois é apagado ([cleanUploaded]).
 class PhotoStorage {
+  static const keepAfterUpload = Duration(days: 30);
+
+  static String? _docs;
+
+  /// Chamar uma vez no arranque, antes de mostrar fotografias ([docsPath] só nos testes).
+  static Future<void> init({String? docsPath}) async =>
+      _docs = docsPath ?? (await getApplicationDocumentsDirectory()).path;
+
+  static String get _docsPath => _docs ?? (throw StateError('PhotoStorage.init() não foi chamado'));
+
   static Future<Directory> _root() async {
-    final dir = Directory(p.join((await getApplicationDocumentsDirectory()).path, 'photos'));
+    final dir = Directory(p.join(_docs ?? (await getApplicationDocumentsDirectory()).path, 'photos'));
     return dir.create(recursive: true);
+  }
+
+  /// Ficheiro de uma foto a partir do caminho guardado. Aceita os caminhos absolutos das versões antigas: se a pasta
+  /// da app mudou (iOS, após atualizar), procura o mesmo ficheiro dentro de photos/ na pasta atual.
+  static File file(String stored) {
+    if (!p.isAbsolute(stored)) return File(p.join(_docsPath, stored));
+    final legacy = File(stored);
+    if (legacy.existsSync()) return legacy;
+    final rel = relative(stored);
+    return p.isAbsolute(rel) ? legacy : File(p.join(_docsPath, rel));
+  }
+
+  /// `…/Documents/photos/<registo>/<foto>.jpg` → `photos/<registo>/<foto>.jpg`.
+  static String relative(String path) {
+    final parts = p.split(path);
+    final i = parts.lastIndexOf('photos');
+    return i < 0 ? path : p.joinAll(parts.sublist(i));
+  }
+
+  /// Logout / troca de utilizador: as fotos vão com a base de dados (as cópias de descartados ficam).
+  static Future<void> deleteAll() async {
+    final dir = Directory(p.join(_docs ?? (await getApplicationDocumentsDirectory()).path, 'photos'));
+    if (await dir.exists()) await dir.delete(recursive: true);
   }
 
   /// Comprime a captura da câmara (~1440 px no lado menor, JPEG 80 ≈ 300–500 KB) e grava-a.

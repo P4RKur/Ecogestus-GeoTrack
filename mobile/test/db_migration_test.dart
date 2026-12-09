@@ -36,6 +36,16 @@ void main() {
           syncState: SyncState.pending,
         ));
 
+    // v4
+    await db.customStatement('ALTER TABLE projects DROP COLUMN sync_epoch');
+    await db.customStatement('ALTER TABLE photos DROP COLUMN uploaded_at');
+    await db.customStatement('ALTER TABLE photos DROP COLUMN upload_error');
+    if (version >= 3) {
+      await db.customStatement('PRAGMA user_version = $version');
+      await db.close();
+      return;
+    }
+    // v3
     await db.customStatement('DROP TABLE track_events');
     await db.customStatement('ALTER TABLE projects DROP COLUMN track_form_version_uuid');
     await db.customStatement('ALTER TABLE form_versions DROP COLUMN form');
@@ -52,8 +62,8 @@ void main() {
     await db.close();
   }
 
-  for (final from in [1, 2]) {
-    test('v$from → v3 abre e mantém os registos por enviar', () async {
+  for (final from in [1, 2, 3]) {
+    test('v$from → v4 abre e mantém os registos por enviar', () async {
       await buildOldDatabase(from);
 
       final db = AppDatabase(NativeDatabase(file));
@@ -73,7 +83,11 @@ void main() {
           ));
       expect((await db.select(db.tracks).getSingle()).pauses, 1);
       expect(await db.select(db.trackEvents).get(), isEmpty);
-      expect((await db.customSelect('PRAGMA user_version').getSingle()).data.values.first, 3);
+      expect((await db.customSelect('PRAGMA user_version').getSingle()).data.values.first, 4);
+      expect((await db.select(db.projects).get()), isEmpty);
+      await db.into(db.photos).insert(PhotosCompanion.insert(
+            uuid: 'ph-1', recordUuid: 'rec-1', projectUuid: 'proj-1', uploadError: const Value('forbidden')));
+      expect((await db.select(db.photos).getSingle()).uploadError, 'forbidden');
       await db.close();
     });
   }

@@ -6,6 +6,7 @@ use App\Enums\ProjectRole;
 use App\Models\Photo;
 use App\Models\Project;
 use App\Models\ProjectFormVersion;
+use App\Models\ProjectMemberDeparture;
 use App\Models\Record;
 use App\Models\RecordRevision;
 use App\Models\User;
@@ -39,7 +40,7 @@ class PushService
         $uuid = $item['uuid'];
         $project = $this->project($item['project_uuid']);
 
-        if (! $project || ! $this->canCollect($user, $project)) {
+        if (! $project || ! $this->canCollect($user, $project, $this->collectedAt($item))) {
             return $this->rejected($uuid, 'forbidden', 'Sem acesso a este projeto.');
         }
 
@@ -302,9 +303,22 @@ class PushService
         return $project->formVersions()->where('version', (int) $version)->first();
     }
 
-    private function canCollect(User $user, Project $project): bool
+    /**
+     * Pode recolher agora, ou recolheu antes de ser removido / passado a Consulta (dados offline ainda por enviar).
+     * Para um registo que já existe conta a data guardada no servidor, não a enviada.
+     */
+    private function canCollect(User $user, Project $project, ?Carbon $collectedAt): bool
     {
-        return $user->isAdmin() || ($user->roleIn($project)?->canCollect() ?? false);
+        return $user->isAdmin()
+            || ($user->roleIn($project)?->canCollect() ?? false)
+            || ProjectMemberDeparture::collectedBeforeLeaving($user, $project, $collectedAt);
+    }
+
+    private function collectedAt(array $item): ?Carbon
+    {
+        $stored = Record::withTrashed()->where('uuid', $item['uuid'])->value('client_created_at');
+
+        return $stored ? Carbon::parse($stored) : $this->date($item['client_created_at'] ?? null);
     }
 
     private function canEdit(User $user, Project $project, Record $record): bool

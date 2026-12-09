@@ -101,6 +101,11 @@ class MoveRecords extends Command
                 ]);
                 $rows[] = ['Registo', $code, $new, $r->user->name.' · '.$r->photos()->count().' foto(s)'];
             }
+            // os telemóveis voltam a descarregar os dois projetos: o registo some da origem e aparece no destino
+            // (sem isto ficava um "registo fantasma" na origem)
+            if ($records->isNotEmpty()) {
+                Project::whereKey([$from->id, $to->id])->increment('sync_epoch');
+            }
             $dry ? DB::rollBack() : DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();

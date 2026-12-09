@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +10,7 @@ import '../../core/auth/permissions.dart';
 import '../../core/db/app_database.dart';
 import '../../core/forms/form_schema.dart';
 import '../../shared/widgets/geo_map.dart';
+import '../../shared/widgets/record_photo.dart';
 import '../../shared/layout.dart';
 import 'records_list_screen.dart';
 
@@ -50,17 +49,11 @@ class RecordDetailScreen extends ConsumerWidget {
           SizedBox(
             height: 220,
             child: PageView(children: [
-              for (final p in photos)
-                p.localPath != null && File(p.localPath!).existsSync()
-                    ? GestureDetector(
-                        onTap: () => _openPhoto(context, p.localPath!),
-                        child: Image.file(File(p.localPath!), fit: BoxFit.cover, cacheWidth: 1000),
-                      )
-                    : Container(
-                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                        alignment: Alignment.center,
-                        child: const Text('Fotografia no servidor'),
-                      ),
+              for (final p in photos.where((p) => !p.deleted))
+                GestureDetector(
+                  onTap: () => _openPhoto(context, p),
+                  child: RecordPhoto(photo: p, cacheWidth: 1000),
+                ),
             ]),
           ),
         Padding(
@@ -140,11 +133,11 @@ class RecordDetailScreen extends ConsumerWidget {
     };
   }
 
-  void _openPhoto(BuildContext context, String path) => Navigator.of(context).push(MaterialPageRoute<void>(
+  void _openPhoto(BuildContext context, Photo photo) => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           backgroundColor: Colors.black,
           appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
-          body: InteractiveViewer(maxScale: 6, child: Center(child: Image.file(File(path)))),
+          body: InteractiveViewer(maxScale: 6, child: Center(child: RecordPhoto(photo: photo, fit: BoxFit.contain))),
         ),
       ));
 }

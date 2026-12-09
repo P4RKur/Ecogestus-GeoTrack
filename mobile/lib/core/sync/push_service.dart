@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:drift/drift.dart';
 
 import '../api/api_client.dart';
 import '../db/app_database.dart';
 import '../db/tracks_repository.dart';
+import '../media/photo_storage.dart';
 
 /// Progresso para a UI ("23 registos · 48 fotografias").
 class PushProgress {
@@ -77,8 +77,19 @@ class PushService {
 
     _report(PushProgress(recordsTotal: pendingRecords.length, photosTotal: pendingPhotos.length));
 
+    // Um lote recusado por inteiro (ex.: erro do servidor) não impede os outros lotes, as fotos e os percursos;
+    // os registos desse lote ficam por enviar e o erro é comunicado no fim.
+    ApiFailure? batchFailure;
     for (var i = 0; i < pendingRecords.length; i += _batch) {
-      await _pushBatch(pendingRecords.skip(i).take(_batch).toList());
+      try {
+        await _pushBatch(pendingRecords.skip(i).take(_batch).toList());
+      } on UnauthorizedFailure {
+        rethrow;
+      } on OfflineFailure {
+        rethrow;
+      } on ApiFailure catch (e) {
+        batchFailure ??= e;
+      }
     }
 
     // Recalcula: o push pode ter revelado fotos por enviar de registos acabados de aceitar.
@@ -100,6 +111,7 @@ class PushService {
 
     await _pushTracks();
 
+    if (batchFailure != null) throw batchFailure;
     return _p;
   }
 
@@ -108,7 +120,7 @@ class PushService {
   /// Percursos finalizados, um pedido por percurso (idempotente por uuid no servidor).
   Future<void> _pushTracks() async {
     final repo = TracksRepository(_db);
-    final tracks = await repo.toPush();
+    final tracks = await repo.toPush(includeErrors: retryErrors);
     if (tracks.isEmpty) return;
     _report(_p.copyWith(tracksTotal: tracks.length));
 
@@ -157,9 +169,12 @@ class PushService {
     final res = await _api.push(deviceId: deviceId, records: payload);
     final results = (res['results'] as List).cast<Map<String, dynamic>>();
 
+    // Pelo uuid de cada resultado (não pela posição): um resultado em falta não troca registos.
+    final byUuid = {for (final r in batch) r.uuid: r};
     await _db.transaction(() async {
       for (final (i, result) in results.indexed) {
-        await _applyResult(batch[i], result);
+        final sent = result['uuid'] is String ? byUuid[result['uuid']] : (i < batch.length ? batch[i] : null);
+        if (sent != null) await _applyResult(sent, result);
       }
     });
 
@@ -247,8 +262,8 @@ class PushService {
     // Fotos que o servidor já tem ficam marcadas como enviadas.
     final toUpload = ((result['photos_to_upload'] as List?) ?? const []).cast<String>().toSet();
     await (_db.update(_db.photos)
-          ..where((p) => p.recordUuid.equals(sent.uuid) & p.uuid.isNotIn(toUpload.toList())))
-        .write(const PhotosCompanion(uploaded: Value(true)));
+          ..where((p) => p.recordUuid.equals(sent.uuid) & p.uploaded.equals(false) & p.uuid.isNotIn(toUpload.toList())))
+        .write(PhotosCompanion(uploaded: const Value(true), uploadedAt: Value(DateTime.now()), uploadError: const Value(null)));
   }
 
   // ------------------------------------------------------------------ fotos
@@ -261,21 +276,29 @@ class PushService {
       ..where(_db.photos.uploaded.equals(false) &
           _db.photos.deleted.equals(false) &
           _db.photos.localPath.isNotNull() &
-          _db.records.serverVersion.isNotNull())
+          _db.records.serverVersion.isNotNull() &
+          // recusadas pelo servidor só voltam a ir no "Sincronizar agora" ou pelo ecrã Problemas
+          (retryErrors ? const Constant(true) : _db.photos.uploadError.isNull()))
       ..orderBy([OrderingTerm.asc(_db.photos.capturedAt)]);
     return (await q.get()).map((row) => row.readTable(_db.photos)).toList();
   }
 
   Future<void> _uploadPhoto(Photo photo) async {
-    final path = photo.localPath!;
-    if (!await File(path).exists()) return; // ficheiro perdido: fica visível no ecrã de sincronização
+    final file = PhotoStorage.file(photo.localPath!);
+    if (!await file.exists()) return; // ficheiro perdido: aparece no ecrã Problemas
 
-    final result = await _api.uploadPhoto(photo.uuid, path);
-    if (result == PhotoUploadResult.uploaded) {
-      await (_db.update(_db.photos)..where((p) => p.uuid.equals(photo.uuid)))
-          .write(const PhotosCompanion(uploaded: Value(true)));
+    final result = await _api.uploadPhoto(photo.uuid, file.path);
+    final where = _db.update(_db.photos)..where((p) => p.uuid.equals(photo.uuid));
+    switch (result) {
+      case PhotoUploadResult.uploaded:
+        await where.write(PhotosCompanion(
+            uploaded: const Value(true), uploadedAt: Value(DateTime.now()), uploadError: const Value(null)));
+      case PhotoUploadResult.checksumMismatch:
+        await where.write(const PhotosCompanion(uploadError: Value('checksum_mismatch')));
+      case PhotoUploadResult.forbidden:
+        await where.write(const PhotosCompanion(uploadError: Value('forbidden')));
+      case PhotoUploadResult.recordNotSynced || PhotoUploadResult.retryLater:
+        break; // tenta no próximo ciclo
     }
-    // recordNotSynced / retryLater: tenta no próximo ciclo.
-    // checksumMismatch / forbidden: ficam por enviar e contam como problema no ecrã de sincronização.
   }
 }

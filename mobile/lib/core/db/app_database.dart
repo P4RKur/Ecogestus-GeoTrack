@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../media/photo_storage.dart';
 import 'tables.dart';
 
 export 'tables.dart';
@@ -13,7 +14,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'geotrack'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -41,6 +42,12 @@ class AppDatabase extends _$AppDatabase {
               }
             }
             await m.createTable(trackEvents);
+          }
+          // v4: ressincronização por projeto, prazo das fotos enviadas, recusas de fotos (só colunas novas)
+          if (from < 4) {
+            await m.addColumn(projects, projects.syncEpoch);
+            await m.addColumn(photos, photos.uploadedAt);
+            await m.addColumn(photos, photos.uploadError);
           }
         },
         beforeOpen: (details) async {
@@ -112,6 +119,42 @@ class AppDatabase extends _$AppDatabase {
         ..where((r) => r.syncState.isInValues([SyncState.error, SyncState.conflict]))
         ..orderBy([(r) => OrderingTerm.desc(r.clientUpdatedAt)]))
       .watch();
+
+  /// Fotos por enviar que não seguem sozinhas: recusadas pelo servidor ou cujo ficheiro desapareceu
+  /// (o ecrã Problemas verifica o ficheiro).
+  Stream<List<Photo>> watchUnsentPhotos() => (select(photos)
+        ..where((p) => p.uploaded.equals(false) & p.deleted.equals(false) & p.localPath.isNotNull())
+        ..orderBy([(p) => OrderingTerm.asc(p.capturedAt)]))
+      .watch();
+
+  /// Percursos recusados pelo servidor.
+  Stream<List<Track>> watchTrackProblems() => (select(tracks)
+        ..where((t) => t.status.equalsValue(TrackStatus.finished) & t.syncState.equalsValue(SyncState.error))
+        ..orderBy([(t) => OrderingTerm.desc(t.startedAt)]))
+      .watch();
+
+  /// Apaga do telemóvel os originais enviados há mais de [PhotoStorage.keepAfterUpload]; a partir daí a app mostra a
+  /// foto do servidor. Fotos enviadas antes desta versão começam a contar agora.
+  Future<int> cleanUploadedPhotos({DateTime? now}) async {
+    now ??= DateTime.now();
+    await (update(photos)..where((p) => p.uploaded.equals(true) & p.uploadedAt.isNull() & p.localPath.isNotNull()))
+        .write(PhotosCompanion(uploadedAt: Value(now)));
+
+    final old = await (select(photos)
+          ..where((p) =>
+              p.uploaded.equals(true) &
+              p.localPath.isNotNull() &
+              p.uploadedAt.isSmallerThanValue(now!.subtract(PhotoStorage.keepAfterUpload))))
+        .get();
+    for (final photo in old) {
+      try {
+        final f = PhotoStorage.file(photo.localPath!);
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+      await (update(photos)..where((p) => p.uuid.equals(photo.uuid))).write(const PhotosCompanion(localPath: Value(null)));
+    }
+    return old.length;
+  }
 
   Stream<int> watchTodayCount(String projectUuid) {
     final now = DateTime.now();

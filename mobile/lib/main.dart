@@ -8,10 +8,12 @@ import 'app/providers.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'core/config.dart';
+import 'core/media/photo_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('pt_PT');
+  await PhotoStorage.init();
 
   // Um APK de produção compilado sem --dart-define=API_URL=https://… apontaria para o PC de desenvolvimento
   // por http. Em vez de falhar em silêncio no terreno, mostra logo o erro.

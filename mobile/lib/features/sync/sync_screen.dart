@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
-import '../../core/db/app_database.dart';
 import '../../shared/layout.dart';
-import '../records/records_list_screen.dart';
+import 'problems_section.dart';
 
 class SyncScreen extends ConsumerWidget {
   const SyncScreen({super.key});
@@ -18,7 +16,6 @@ class SyncScreen extends ConsumerWidget {
     final pendingRecords = ref.watch(pendingCountProvider(null)).value ?? 0;
     final pendingPhotos = ref.watch(pendingPhotosCountProvider).value ?? 0;
     final pendingTracks = ref.watch(pendingTracksCountProvider).value ?? 0;
-    final problems = ref.watch(syncProblemsProvider).value ?? const <Record>[];
     final running = status.phase == SyncPhase.running;
     final allDone = pendingRecords == 0 && pendingPhotos == 0 && pendingTracks == 0;
     final t = Theme.of(context).textTheme;
@@ -89,27 +86,8 @@ class SyncScreen extends ConsumerWidget {
             textAlign: TextAlign.center,
             style: t.bodySmall,
           ),
-          if (problems.isNotEmpty) ...[
-            const SizedBox(height: 32),
-            Text('PRECISAM DE ATENÇÃO', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            for (final r in problems)
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: Icon(
-                    r.syncState == SyncState.error ? Icons.error_outline : Icons.rate_review_outlined,
-                    color: r.syncState == SyncState.error ? AppTheme.danger : AppTheme.warn,
-                  ),
-                  title: Text(displayCode(r), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(r.syncState == SyncState.error
-                      ? '${r.syncError ?? 'Recusado pelo servidor'}\nToque para corrigir.'
-                      : 'Alterado por outra pessoa — em revisão pelo administrador.'),
-                  isThreeLine: r.syncState == SyncState.error,
-                  onTap: () => context.push('/record/${r.uuid}'),
-                ),
-              ),
-          ],
+          // registos, fotografias e percursos que não seguem sozinhos: tentar de novo ou descartar (com cópia)
+          const ProblemsSection(),
         ],
       ),
     );

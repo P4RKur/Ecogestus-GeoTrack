@@ -24,6 +24,14 @@ Regra transversal: **nenhuma alteração pode modificar ou corromper dados de pr
   antes de continuar a recolher.
 - Exportações: apóstrofo só em respostas de **texto livre** começadas por `= + - @`; números ficam números.
 
+Fase 2 (9 dez 2026):
+- Itens presos: ecrã **Problemas** na app com *Reenviar* e *Descartar*; descartar guarda antes uma cópia
+  (JSON + fotos) numa pasta acessível do telemóvel.
+- Fotos enviadas: o original fica **30 dias** no telemóvel e depois é apagado (passa a ver-se a do servidor).
+- Técnico removido do projeto / passado a Observador: o servidor **aceita o que foi recolhido antes** da alteração.
+- Registos fantasma: **ressincronização automática** do projeto quando muda a visibilidade, um papel ou se movem
+  registos; versões antigas da app continuam a funcionar como hoje.
+
 ## 1. Proposta Figma vs. o que existe
 
 O protótipo cobre as mesmas áreas do painel atual (Filament 4): Painel, Projetos (+ detalhe com separadores),
@@ -143,7 +151,29 @@ App (análise estática sem erros; **testes por correr** — ver abaixo):
 - Release: só arranca com `API_URL` https; compilação de release falha sem `key.properties`;
   `allowBackup=false` e regras de extração (nada vai para o backup Google).
 
-Pendente: `flutter test` é bloqueado pelo Smart App Control do Windows (`impellerc.exe`).
+Testes da app corridos em Docker (Flutter 3.47.9, o `flutter test` local é bloqueado pelo Smart App Control): 63 a passar.
+
+## Fase 2 — feito (9 dez 2026)
+
+Servidor (181 testes a passar, 5 novos em `MemberChangesTest`; migração só aditiva, nada existente é alterado):
+- Técnico removido do projeto ou passado a Leitor: o servidor aceita os registos e percursos **recolhidos antes**
+  da mudança (`project_member_departures`); os recolhidos depois continuam recusados.
+- `projects.sync_epoch` sobe quando muda o que cada um pode ver (papel na equipa, "técnicos veem tudo",
+  `geotrack:move-records`) e vai em `/sync/pull` → a app ressincroniza sozinha. Apps antigas ignoram o campo.
+
+App (base de dados local v4; 74 testes a passar, 10 novos em `test/sync_problems_test.dart`):
+- **Precisam de atenção** (ecrã Sincronização): registos recusados/em conflito, fotografias recusadas ou perdidas
+  e percursos recusados, com *Tentar de novo* e *Descartar*. Descartar guarda primeiro uma cópia (JSON + fotos)
+  em `Android/data/com.ecogestus.geotrack/files/descartados`.
+- Fotografias guardadas com caminho relativo (os caminhos absolutos antigos continuam a funcionar); o original
+  é apagado do telemóvel 30 dias depois de o servidor o confirmar e passa a mostrar-se a versão do servidor.
+  Fotos já enviadas antes desta versão começam a contar os 30 dias a partir da atualização.
+- Foto recusada pelo servidor (sem permissão / ficheiro alterado) deixa de ser reenviada em ciclo: fica marcada
+  e só volta a ir ao *Tentar de novo* ou *Sincronizar agora*.
+- Um lote de registos que falhe já não impede os outros lotes, as fotos e os percursos; resultados associados
+  pelo `uuid`.
+- Ressincronização por `sync_epoch`: apaga só registos já sincronizados e sem fotos por enviar, e volta a pedi-los;
+  o que está por enviar, recusado ou em conflito nunca é tocado.
 
 ## 5. Plano proposto (por fases, cada uma entregável sozinha)
 

@@ -38,6 +38,9 @@ class ProjectResource extends JsonResource
             // formulário pedido ao iniciar um percurso (null = sem formulário: o percurso começa logo)
             'track_form_version_uuid' => $this->hasTrackForm() ? $this->currentTrackFormVersion?->uuid : null,
             'my_role' => $this->role,
+            // sobe quando a app deve voltar a descarregar os registos do projeto (visibilidade, papéis, registos
+            // movidos). A app guarda o último valor; se mudar, recomeça o cursor do projeto do zero (docs/API.md).
+            'sync_epoch' => (int) $this->sync_epoch,
             'my_records_count' => $this->whenCounted('records'),
         ];
     }

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../api/api_client.dart';
 import '../db/app_database.dart';
+import '../media/photo_storage.dart';
 
 /// Aplica ao dispositivo o estado vindo do servidor (ver docs/API.md → /sync/pull).
 ///
@@ -26,20 +27,32 @@ class PullService {
         cursors: await _db.cursors(),
         knownForms: await _db.knownFormUuids(),
       );
-      await _apply(res);
+      final resynced = await _apply(res);
       total += (res['records'] as List).length;
-      hasMore = res['has_more'] == true;
+      // projeto a ressincronizar: o cursor voltou a 0, é preciso outro pedido
+      hasMore = res['has_more'] == true || resynced;
     }
 
     await _db.setValue('last_pull_at', DateTime.now().toIso8601String());
     return total;
   }
 
-  Future<void> _apply(Map<String, dynamic> res) => _db.transaction(() async {
+  /// Devolve true se algum projeto foi posto a ressincronizar (cursor a 0).
+  Future<bool> _apply(Map<String, dynamic> res) => _db.transaction(() async {
         final now = DateTime.now();
         final projects = (res['projects'] as List).cast<Map<String, dynamic>>();
+        final resync = <String>{};
 
         for (final p in projects) {
+          final epoch = (p['sync_epoch'] as num?)?.toInt();
+          final local = await (_db.select(_db.projects)..where((x) => x.uuid.equals(p['uuid'] as String)))
+              .getSingleOrNull();
+          // Servidor antigo (sem o campo) não mexe em nada. Projeto novo no telemóvel: já vem tudo com cursor 0.
+          // Primeira vez com o campo (app acabada de atualizar): só ressincroniza se já houve alterações (> 0).
+          if (epoch != null && local != null && epoch != (local.syncEpoch ?? 0)) {
+            resync.add(local.uuid);
+          }
+
           await _db.into(_db.projects).insertOnConflictUpdate(ProjectsCompanion.insert(
                 uuid: p['uuid'] as String,
                 name: p['name'] as String,
@@ -55,7 +68,12 @@ class PullService {
                 trackFormVersionUuid: Value(p['track_form_version_uuid'] as String?),
                 myRole: Value(p['my_role'] as String?),
                 syncedAt: now,
+                syncEpoch: epoch == null ? const Value.absent() : Value(epoch),
               ));
+        }
+
+        for (final projectUuid in resync) {
+          await _resetProject(projectUuid);
         }
 
         await _removeProjectsNoLongerAssigned(projects.map((p) => p['uuid'] as String).toSet());
@@ -76,17 +94,43 @@ class PullService {
 
         final cursors = (res['cursors'] as Map).cast<String, dynamic>();
         for (final e in cursors.entries) {
-          await _db.into(_db.syncCursors).insertOnConflictUpdate(
-              SyncCursorsCompanion.insert(projectUuid: e.key, cursor: (e.value as num).toInt()));
+          await _db.into(_db.syncCursors).insertOnConflictUpdate(SyncCursorsCompanion.insert(
+              projectUuid: e.key, cursor: resync.contains(e.key) ? 0 : (e.value as num).toInt()));
         }
+        return resync.isNotEmpty;
       });
+
+  /// Ressincronização (sync_epoch mudou): apaga os registos JÁ SINCRONIZADOS do projeto e recomeça do cursor 0.
+  /// Nunca toca no que está por enviar, recusado ou em conflito, nem em registos com fotos por enviar.
+  Future<void> _resetProject(String projectUuid) async {
+    final candidates = await (_db.select(_db.records)
+          ..where((r) => r.projectUuid.equals(projectUuid) & r.syncState.equalsValue(SyncState.synced)))
+        .get();
+
+    for (final r in candidates) {
+      final photos = await (_db.select(_db.photos)..where((p) => p.recordUuid.equals(r.uuid))).get();
+      if (photos.any((p) => !p.uploaded && p.localPath != null && !p.deleted)) continue;
+
+      for (final p in photos.where((p) => p.localPath != null)) {
+        try {
+          final f = PhotoStorage.file(p.localPath!);
+          if (await f.exists()) await f.delete(); // já está no servidor
+        } catch (_) {}
+      }
+      await (_db.delete(_db.photos)..where((p) => p.recordUuid.equals(r.uuid))).go();
+      await (_db.delete(_db.records)..where((x) => x.uuid.equals(r.uuid))).go();
+    }
+  }
 
   Future<void> _applyRecord(Map<String, dynamic> r) async {
     final uuid = r['uuid'] as String;
     final local = await (_db.select(_db.records)..where((x) => x.uuid.equals(uuid))).getSingleOrNull();
 
+    // Alterações locais por enviar ou recusadas (à espera de correção) nunca são substituídas nem apagadas pelo pull.
+    final protected = local != null && (local.syncState == SyncState.pending || local.syncState == SyncState.error);
+
     if (r['deleted'] == true) {
-      if (local != null && local.syncState != SyncState.pending) {
+      if (local != null && !protected) {
         await (_db.delete(_db.photos)..where((p) => p.recordUuid.equals(uuid))).go();
         await (_db.delete(_db.records)..where((x) => x.uuid.equals(uuid))).go();
       }
@@ -94,7 +138,7 @@ class PullService {
     }
 
     // Alterações locais por enviar têm prioridade; só aproveitamos o código definitivo.
-    if (local != null && local.syncState == SyncState.pending) {
+    if (protected) {
       if (local.code == null) {
         await (_db.update(_db.records)..where((x) => x.uuid.equals(uuid)))
             .write(RecordsCompanion(code: Value(r['code'] as String?)));

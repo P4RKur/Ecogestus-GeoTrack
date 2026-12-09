@@ -137,11 +137,12 @@ class TracksRepository {
       (_db.update(_db.tracks)..where((t) => t.uuid.equals(uuid)))
           .write(TracksCompanion(syncState: const Value(SyncState.error), syncError: Value(message)));
 
-  /// Finalizados ainda não enviados (inclui recusados, para nova tentativa).
-  Future<List<Track>> toPush() => (_db.select(_db.tracks)
+  /// Finalizados ainda não enviados. Os recusados só voltam a ir com [includeErrors] ("Sincronizar agora" ou ecrã
+  /// Problemas): reenviá-los em todos os ciclos não muda a resposta do servidor (docs/API.md).
+  Future<List<Track>> toPush({bool includeErrors = false}) => (_db.select(_db.tracks)
         ..where((t) =>
             t.status.equalsValue(TrackStatus.finished) &
-            t.syncState.isInValues([SyncState.pending, SyncState.error]))
+            t.syncState.isInValues([SyncState.pending, if (includeErrors) SyncState.error]))
         ..orderBy([(t) => OrderingTerm.asc(t.startedAt)]))
       .get();
 

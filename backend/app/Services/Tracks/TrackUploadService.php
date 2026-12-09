@@ -5,6 +5,7 @@ namespace App\Services\Tracks;
 use App\Enums\FormKind;
 use App\Models\Project;
 use App\Models\ProjectFormVersion;
+use App\Models\ProjectMemberDeparture;
 use App\Models\Track;
 use App\Models\TrackEvent;
 use App\Models\User;
@@ -29,7 +30,9 @@ class TrackUploadService
     public function store(User $user, array $data, ?string $deviceId): array
     {
         $project = Project::where('uuid', $data['project_uuid'])->first();
-        $canCollect = $project && ($user->isAdmin() || ($user->roleIn($project)?->canCollect() ?? false));
+        // pode recolher agora, ou o percurso começou antes de a pessoa sair do projeto / passar a Consulta
+        $canCollect = $project && ($user->isAdmin() || ($user->roleIn($project)?->canCollect() ?? false)
+            || ProjectMemberDeparture::collectedBeforeLeaving($user, $project, Carbon::parse($data['started_at'])));
 
         if (! $canCollect) {
             return ['uuid' => $data['uuid'], 'status' => 'rejected', 'reason' => 'forbidden', 'message' => 'Sem acesso a este projeto.'];

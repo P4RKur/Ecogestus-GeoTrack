@@ -156,6 +156,17 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _syncEpochMeta = const VerificationMeta(
+    'syncEpoch',
+  );
+  @override
+  late final GeneratedColumn<int> syncEpoch = GeneratedColumn<int>(
+    'sync_epoch',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     uuid,
@@ -172,6 +183,7 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
     trackFormVersionUuid,
     myRole,
     syncedAt,
+    syncEpoch,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -299,6 +311,12 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
     } else if (isInserting) {
       context.missing(_syncedAtMeta);
     }
+    if (data.containsKey('sync_epoch')) {
+      context.handle(
+        _syncEpochMeta,
+        syncEpoch.isAcceptableOrUnknown(data['sync_epoch']!, _syncEpochMeta),
+      );
+    }
     return context;
   }
 
@@ -364,6 +382,10 @@ class $ProjectsTable extends Projects with TableInfo<$ProjectsTable, Project> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}synced_at'],
       )!,
+      syncEpoch: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sync_epoch'],
+      ),
     );
   }
 
@@ -390,6 +412,10 @@ class Project extends DataClass implements Insertable<Project> {
   final String? trackFormVersionUuid;
   final String? myRole;
   final DateTime syncedAt;
+
+  /// Último `sync_epoch` recebido; se o servidor mandar outro, os registos já sincronizados do projeto voltam a
+  /// ser descarregados (docs/API.md). Nulo = ainda não recebido (instalação anterior à v4).
+  final int? syncEpoch;
   const Project({
     required this.uuid,
     required this.name,
@@ -405,6 +431,7 @@ class Project extends DataClass implements Insertable<Project> {
     this.trackFormVersionUuid,
     this.myRole,
     required this.syncedAt,
+    this.syncEpoch,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -437,6 +464,9 @@ class Project extends DataClass implements Insertable<Project> {
       map['my_role'] = Variable<String>(myRole);
     }
     map['synced_at'] = Variable<DateTime>(syncedAt);
+    if (!nullToAbsent || syncEpoch != null) {
+      map['sync_epoch'] = Variable<int>(syncEpoch);
+    }
     return map;
   }
 
@@ -470,6 +500,9 @@ class Project extends DataClass implements Insertable<Project> {
           ? const Value.absent()
           : Value(myRole),
       syncedAt: Value(syncedAt),
+      syncEpoch: syncEpoch == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncEpoch),
     );
   }
 
@@ -495,6 +528,7 @@ class Project extends DataClass implements Insertable<Project> {
       ),
       myRole: serializer.fromJson<String?>(json['myRole']),
       syncedAt: serializer.fromJson<DateTime>(json['syncedAt']),
+      syncEpoch: serializer.fromJson<int?>(json['syncEpoch']),
     );
   }
   @override
@@ -515,6 +549,7 @@ class Project extends DataClass implements Insertable<Project> {
       'trackFormVersionUuid': serializer.toJson<String?>(trackFormVersionUuid),
       'myRole': serializer.toJson<String?>(myRole),
       'syncedAt': serializer.toJson<DateTime>(syncedAt),
+      'syncEpoch': serializer.toJson<int?>(syncEpoch),
     };
   }
 
@@ -533,6 +568,7 @@ class Project extends DataClass implements Insertable<Project> {
     Value<String?> trackFormVersionUuid = const Value.absent(),
     Value<String?> myRole = const Value.absent(),
     DateTime? syncedAt,
+    Value<int?> syncEpoch = const Value.absent(),
   }) => Project(
     uuid: uuid ?? this.uuid,
     name: name ?? this.name,
@@ -552,6 +588,7 @@ class Project extends DataClass implements Insertable<Project> {
         : this.trackFormVersionUuid,
     myRole: myRole.present ? myRole.value : this.myRole,
     syncedAt: syncedAt ?? this.syncedAt,
+    syncEpoch: syncEpoch.present ? syncEpoch.value : this.syncEpoch,
   );
   Project copyWithCompanion(ProjectsCompanion data) {
     return Project(
@@ -583,6 +620,7 @@ class Project extends DataClass implements Insertable<Project> {
           : this.trackFormVersionUuid,
       myRole: data.myRole.present ? data.myRole.value : this.myRole,
       syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+      syncEpoch: data.syncEpoch.present ? data.syncEpoch.value : this.syncEpoch,
     );
   }
 
@@ -602,7 +640,8 @@ class Project extends DataClass implements Insertable<Project> {
           ..write('formVersionUuid: $formVersionUuid, ')
           ..write('trackFormVersionUuid: $trackFormVersionUuid, ')
           ..write('myRole: $myRole, ')
-          ..write('syncedAt: $syncedAt')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('syncEpoch: $syncEpoch')
           ..write(')'))
         .toString();
   }
@@ -623,6 +662,7 @@ class Project extends DataClass implements Insertable<Project> {
     trackFormVersionUuid,
     myRole,
     syncedAt,
+    syncEpoch,
   );
   @override
   bool operator ==(Object other) =>
@@ -641,7 +681,8 @@ class Project extends DataClass implements Insertable<Project> {
           other.formVersionUuid == this.formVersionUuid &&
           other.trackFormVersionUuid == this.trackFormVersionUuid &&
           other.myRole == this.myRole &&
-          other.syncedAt == this.syncedAt);
+          other.syncedAt == this.syncedAt &&
+          other.syncEpoch == this.syncEpoch);
 }
 
 class ProjectsCompanion extends UpdateCompanion<Project> {
@@ -659,6 +700,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
   final Value<String?> trackFormVersionUuid;
   final Value<String?> myRole;
   final Value<DateTime> syncedAt;
+  final Value<int?> syncEpoch;
   final Value<int> rowid;
   const ProjectsCompanion({
     this.uuid = const Value.absent(),
@@ -675,6 +717,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     this.trackFormVersionUuid = const Value.absent(),
     this.myRole = const Value.absent(),
     this.syncedAt = const Value.absent(),
+    this.syncEpoch = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProjectsCompanion.insert({
@@ -692,6 +735,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     this.trackFormVersionUuid = const Value.absent(),
     this.myRole = const Value.absent(),
     required DateTime syncedAt,
+    this.syncEpoch = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : uuid = Value(uuid),
        name = Value(name),
@@ -714,6 +758,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     Expression<String>? trackFormVersionUuid,
     Expression<String>? myRole,
     Expression<DateTime>? syncedAt,
+    Expression<int>? syncEpoch,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -732,6 +777,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
         'track_form_version_uuid': trackFormVersionUuid,
       if (myRole != null) 'my_role': myRole,
       if (syncedAt != null) 'synced_at': syncedAt,
+      if (syncEpoch != null) 'sync_epoch': syncEpoch,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -751,6 +797,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     Value<String?>? trackFormVersionUuid,
     Value<String?>? myRole,
     Value<DateTime>? syncedAt,
+    Value<int?>? syncEpoch,
     Value<int>? rowid,
   }) {
     return ProjectsCompanion(
@@ -768,6 +815,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
       trackFormVersionUuid: trackFormVersionUuid ?? this.trackFormVersionUuid,
       myRole: myRole ?? this.myRole,
       syncedAt: syncedAt ?? this.syncedAt,
+      syncEpoch: syncEpoch ?? this.syncEpoch,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -819,6 +867,9 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
     if (syncedAt.present) {
       map['synced_at'] = Variable<DateTime>(syncedAt.value);
     }
+    if (syncEpoch.present) {
+      map['sync_epoch'] = Variable<int>(syncEpoch.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -842,6 +893,7 @@ class ProjectsCompanion extends UpdateCompanion<Project> {
           ..write('trackFormVersionUuid: $trackFormVersionUuid, ')
           ..write('myRole: $myRole, ')
           ..write('syncedAt: $syncedAt, ')
+          ..write('syncEpoch: $syncEpoch, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2697,6 +2749,28 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, Photo> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _uploadedAtMeta = const VerificationMeta(
+    'uploadedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> uploadedAt = GeneratedColumn<DateTime>(
+    'uploaded_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _uploadErrorMeta = const VerificationMeta(
+    'uploadError',
+  );
+  @override
+  late final GeneratedColumn<String> uploadError = GeneratedColumn<String>(
+    'upload_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     uuid,
@@ -2714,6 +2788,8 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, Photo> {
     height,
     uploaded,
     deleted,
+    uploadedAt,
+    uploadError,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2826,6 +2902,21 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, Photo> {
         deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
       );
     }
+    if (data.containsKey('uploaded_at')) {
+      context.handle(
+        _uploadedAtMeta,
+        uploadedAt.isAcceptableOrUnknown(data['uploaded_at']!, _uploadedAtMeta),
+      );
+    }
+    if (data.containsKey('upload_error')) {
+      context.handle(
+        _uploadErrorMeta,
+        uploadError.isAcceptableOrUnknown(
+          data['upload_error']!,
+          _uploadErrorMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2895,6 +2986,14 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, Photo> {
         DriftSqlType.bool,
         data['${effectivePrefix}deleted'],
       )!,
+      uploadedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}uploaded_at'],
+      ),
+      uploadError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}upload_error'],
+      ),
     );
   }
 
@@ -2909,7 +3008,9 @@ class Photo extends DataClass implements Insertable<Photo> {
   final String recordUuid;
   final String projectUuid;
 
-  /// Ficheiro no armazenamento da app; nulo para fotos de colegas ainda não descarregadas.
+  /// Ficheiro no armazenamento da app, relativo à pasta de documentos (ex.: photos/<registo>/<foto>.jpg; instalações
+  /// antigas têm caminhos absolutos — ver PhotoStorage.file). Nulo para fotos de colegas e para fotos enviadas há
+  /// mais de 30 dias (o original apaga-se do telemóvel; vê-se a do servidor).
   final String? localPath;
   final int position;
   final bool isPrimary;
@@ -2924,6 +3025,13 @@ class Photo extends DataClass implements Insertable<Photo> {
   /// O servidor já tem o ficheiro.
   final bool uploaded;
   final bool deleted;
+
+  /// Quando o envio foi confirmado neste telemóvel (conta os 30 dias até apagar o original).
+  final DateTime? uploadedAt;
+
+  /// Recusa definitiva do servidor ao enviar o ficheiro (forbidden | checksum_mismatch): não se repete sozinho;
+  /// aparece no ecrã Problemas para reenviar ou descartar.
+  final String? uploadError;
   const Photo({
     required this.uuid,
     required this.recordUuid,
@@ -2940,6 +3048,8 @@ class Photo extends DataClass implements Insertable<Photo> {
     this.height,
     required this.uploaded,
     required this.deleted,
+    this.uploadedAt,
+    this.uploadError,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2975,6 +3085,12 @@ class Photo extends DataClass implements Insertable<Photo> {
     }
     map['uploaded'] = Variable<bool>(uploaded);
     map['deleted'] = Variable<bool>(deleted);
+    if (!nullToAbsent || uploadedAt != null) {
+      map['uploaded_at'] = Variable<DateTime>(uploadedAt);
+    }
+    if (!nullToAbsent || uploadError != null) {
+      map['upload_error'] = Variable<String>(uploadError);
+    }
     return map;
   }
 
@@ -3011,6 +3127,12 @@ class Photo extends DataClass implements Insertable<Photo> {
           : Value(height),
       uploaded: Value(uploaded),
       deleted: Value(deleted),
+      uploadedAt: uploadedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(uploadedAt),
+      uploadError: uploadError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(uploadError),
     );
   }
 
@@ -3035,6 +3157,8 @@ class Photo extends DataClass implements Insertable<Photo> {
       height: serializer.fromJson<int?>(json['height']),
       uploaded: serializer.fromJson<bool>(json['uploaded']),
       deleted: serializer.fromJson<bool>(json['deleted']),
+      uploadedAt: serializer.fromJson<DateTime?>(json['uploadedAt']),
+      uploadError: serializer.fromJson<String?>(json['uploadError']),
     );
   }
   @override
@@ -3056,6 +3180,8 @@ class Photo extends DataClass implements Insertable<Photo> {
       'height': serializer.toJson<int?>(height),
       'uploaded': serializer.toJson<bool>(uploaded),
       'deleted': serializer.toJson<bool>(deleted),
+      'uploadedAt': serializer.toJson<DateTime?>(uploadedAt),
+      'uploadError': serializer.toJson<String?>(uploadError),
     };
   }
 
@@ -3075,6 +3201,8 @@ class Photo extends DataClass implements Insertable<Photo> {
     Value<int?> height = const Value.absent(),
     bool? uploaded,
     bool? deleted,
+    Value<DateTime?> uploadedAt = const Value.absent(),
+    Value<String?> uploadError = const Value.absent(),
   }) => Photo(
     uuid: uuid ?? this.uuid,
     recordUuid: recordUuid ?? this.recordUuid,
@@ -3091,6 +3219,8 @@ class Photo extends DataClass implements Insertable<Photo> {
     height: height.present ? height.value : this.height,
     uploaded: uploaded ?? this.uploaded,
     deleted: deleted ?? this.deleted,
+    uploadedAt: uploadedAt.present ? uploadedAt.value : this.uploadedAt,
+    uploadError: uploadError.present ? uploadError.value : this.uploadError,
   );
   Photo copyWithCompanion(PhotosCompanion data) {
     return Photo(
@@ -3115,6 +3245,12 @@ class Photo extends DataClass implements Insertable<Photo> {
       height: data.height.present ? data.height.value : this.height,
       uploaded: data.uploaded.present ? data.uploaded.value : this.uploaded,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      uploadedAt: data.uploadedAt.present
+          ? data.uploadedAt.value
+          : this.uploadedAt,
+      uploadError: data.uploadError.present
+          ? data.uploadError.value
+          : this.uploadError,
     );
   }
 
@@ -3135,7 +3271,9 @@ class Photo extends DataClass implements Insertable<Photo> {
           ..write('width: $width, ')
           ..write('height: $height, ')
           ..write('uploaded: $uploaded, ')
-          ..write('deleted: $deleted')
+          ..write('deleted: $deleted, ')
+          ..write('uploadedAt: $uploadedAt, ')
+          ..write('uploadError: $uploadError')
           ..write(')'))
         .toString();
   }
@@ -3157,6 +3295,8 @@ class Photo extends DataClass implements Insertable<Photo> {
     height,
     uploaded,
     deleted,
+    uploadedAt,
+    uploadError,
   );
   @override
   bool operator ==(Object other) =>
@@ -3176,7 +3316,9 @@ class Photo extends DataClass implements Insertable<Photo> {
           other.width == this.width &&
           other.height == this.height &&
           other.uploaded == this.uploaded &&
-          other.deleted == this.deleted);
+          other.deleted == this.deleted &&
+          other.uploadedAt == this.uploadedAt &&
+          other.uploadError == this.uploadError);
 }
 
 class PhotosCompanion extends UpdateCompanion<Photo> {
@@ -3195,6 +3337,8 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
   final Value<int?> height;
   final Value<bool> uploaded;
   final Value<bool> deleted;
+  final Value<DateTime?> uploadedAt;
+  final Value<String?> uploadError;
   final Value<int> rowid;
   const PhotosCompanion({
     this.uuid = const Value.absent(),
@@ -3212,6 +3356,8 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
     this.height = const Value.absent(),
     this.uploaded = const Value.absent(),
     this.deleted = const Value.absent(),
+    this.uploadedAt = const Value.absent(),
+    this.uploadError = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PhotosCompanion.insert({
@@ -3230,6 +3376,8 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
     this.height = const Value.absent(),
     this.uploaded = const Value.absent(),
     this.deleted = const Value.absent(),
+    this.uploadedAt = const Value.absent(),
+    this.uploadError = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : uuid = Value(uuid),
        recordUuid = Value(recordUuid),
@@ -3250,6 +3398,8 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
     Expression<int>? height,
     Expression<bool>? uploaded,
     Expression<bool>? deleted,
+    Expression<DateTime>? uploadedAt,
+    Expression<String>? uploadError,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3268,6 +3418,8 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
       if (height != null) 'height': height,
       if (uploaded != null) 'uploaded': uploaded,
       if (deleted != null) 'deleted': deleted,
+      if (uploadedAt != null) 'uploaded_at': uploadedAt,
+      if (uploadError != null) 'upload_error': uploadError,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3288,6 +3440,8 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
     Value<int?>? height,
     Value<bool>? uploaded,
     Value<bool>? deleted,
+    Value<DateTime?>? uploadedAt,
+    Value<String?>? uploadError,
     Value<int>? rowid,
   }) {
     return PhotosCompanion(
@@ -3306,6 +3460,8 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
       height: height ?? this.height,
       uploaded: uploaded ?? this.uploaded,
       deleted: deleted ?? this.deleted,
+      uploadedAt: uploadedAt ?? this.uploadedAt,
+      uploadError: uploadError ?? this.uploadError,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3358,6 +3514,12 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
     if (deleted.present) {
       map['deleted'] = Variable<bool>(deleted.value);
     }
+    if (uploadedAt.present) {
+      map['uploaded_at'] = Variable<DateTime>(uploadedAt.value);
+    }
+    if (uploadError.present) {
+      map['upload_error'] = Variable<String>(uploadError.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3382,6 +3544,8 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
           ..write('height: $height, ')
           ..write('uploaded: $uploaded, ')
           ..write('deleted: $deleted, ')
+          ..write('uploadedAt: $uploadedAt, ')
+          ..write('uploadError: $uploadError, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6290,6 +6454,7 @@ typedef $$ProjectsTableCreateCompanionBuilder = ProjectsCompanion Function({
   Value<String?> trackFormVersionUuid,
   Value<String?> myRole,
   required DateTime syncedAt,
+  Value<int?> syncEpoch,
   Value<int> rowid,
 });
 typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
@@ -6307,6 +6472,7 @@ typedef $$ProjectsTableUpdateCompanionBuilder = ProjectsCompanion Function({
   Value<String?> trackFormVersionUuid,
   Value<String?> myRole,
   Value<DateTime> syncedAt,
+  Value<int?> syncEpoch,
   Value<int> rowid,
 });
 
@@ -6386,6 +6552,11 @@ class $$ProjectsTableFilterComposer
 
   ColumnFilters<DateTime> get syncedAt => $composableBuilder(
     column: $table.syncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get syncEpoch => $composableBuilder(
+    column: $table.syncEpoch,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6468,6 +6639,11 @@ class $$ProjectsTableOrderingComposer
     column: $table.syncedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get syncEpoch => $composableBuilder(
+    column: $table.syncEpoch,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProjectsTableAnnotationComposer
@@ -6534,6 +6710,9 @@ class $$ProjectsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get syncedAt =>
       $composableBuilder(column: $table.syncedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get syncEpoch =>
+      $composableBuilder(column: $table.syncEpoch, builder: (column) => column);
 }
 
 class $$ProjectsTableTableManager
@@ -6578,6 +6757,7 @@ class $$ProjectsTableTableManager
                 Value<String?> trackFormVersionUuid = const Value.absent(),
                 Value<String?> myRole = const Value.absent(),
                 Value<DateTime> syncedAt = const Value.absent(),
+                Value<int?> syncEpoch = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProjectsCompanion(
                 uuid: uuid,
@@ -6594,6 +6774,7 @@ class $$ProjectsTableTableManager
                 trackFormVersionUuid: trackFormVersionUuid,
                 myRole: myRole,
                 syncedAt: syncedAt,
+                syncEpoch: syncEpoch,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6612,6 +6793,7 @@ class $$ProjectsTableTableManager
                 Value<String?> trackFormVersionUuid = const Value.absent(),
                 Value<String?> myRole = const Value.absent(),
                 required DateTime syncedAt,
+                Value<int?> syncEpoch = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProjectsCompanion.insert(
                 uuid: uuid,
@@ -6628,6 +6810,7 @@ class $$ProjectsTableTableManager
                 trackFormVersionUuid: trackFormVersionUuid,
                 myRole: myRole,
                 syncedAt: syncedAt,
+                syncEpoch: syncEpoch,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -7454,6 +7637,8 @@ typedef $$PhotosTableCreateCompanionBuilder = PhotosCompanion Function({
   Value<int?> height,
   Value<bool> uploaded,
   Value<bool> deleted,
+  Value<DateTime?> uploadedAt,
+  Value<String?> uploadError,
   Value<int> rowid,
 });
 typedef $$PhotosTableUpdateCompanionBuilder = PhotosCompanion Function({
@@ -7472,6 +7657,8 @@ typedef $$PhotosTableUpdateCompanionBuilder = PhotosCompanion Function({
   Value<int?> height,
   Value<bool> uploaded,
   Value<bool> deleted,
+  Value<DateTime?> uploadedAt,
+  Value<String?> uploadError,
   Value<int> rowid,
 });
 
@@ -7556,6 +7743,16 @@ class $$PhotosTableFilterComposer
 
   ColumnFilters<bool> get deleted => $composableBuilder(
     column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get uploadedAt => $composableBuilder(
+    column: $table.uploadedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uploadError => $composableBuilder(
+    column: $table.uploadError,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -7643,6 +7840,16 @@ class $$PhotosTableOrderingComposer
     column: $table.deleted,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get uploadedAt => $composableBuilder(
+    column: $table.uploadedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uploadError => $composableBuilder(
+    column: $table.uploadError,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PhotosTableAnnotationComposer
@@ -7704,6 +7911,16 @@ class $$PhotosTableAnnotationComposer
 
   GeneratedColumn<bool> get deleted =>
       $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get uploadedAt => $composableBuilder(
+    column: $table.uploadedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get uploadError => $composableBuilder(
+    column: $table.uploadError,
+    builder: (column) => column,
+  );
 }
 
 class $$PhotosTableTableManager
@@ -7749,6 +7966,8 @@ class $$PhotosTableTableManager
                 Value<int?> height = const Value.absent(),
                 Value<bool> uploaded = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
+                Value<DateTime?> uploadedAt = const Value.absent(),
+                Value<String?> uploadError = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PhotosCompanion(
                 uuid: uuid,
@@ -7766,6 +7985,8 @@ class $$PhotosTableTableManager
                 height: height,
                 uploaded: uploaded,
                 deleted: deleted,
+                uploadedAt: uploadedAt,
+                uploadError: uploadError,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7785,6 +8006,8 @@ class $$PhotosTableTableManager
                 Value<int?> height = const Value.absent(),
                 Value<bool> uploaded = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
+                Value<DateTime?> uploadedAt = const Value.absent(),
+                Value<String?> uploadError = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PhotosCompanion.insert(
                 uuid: uuid,
@@ -7802,6 +8025,8 @@ class $$PhotosTableTableManager
                 height: height,
                 uploaded: uploaded,
                 deleted: deleted,
+                uploadedAt: uploadedAt,
+                uploadError: uploadError,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
