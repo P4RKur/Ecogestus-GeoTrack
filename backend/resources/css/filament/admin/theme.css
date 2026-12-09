@@ -516,3 +516,54 @@
 .geo-project-card-link {
     @apply font-bold text-primary-600 dark:text-primary-400;
 }
+
+/* ------------------------------------------------------------------ Exportações em fila (fase 5) */
+
+.geo-muted {
+    @apply text-sm text-gray-500 dark:text-gray-400;
+}
+
+.geo-export-intro {
+    @apply flex flex-wrap items-center justify-between gap-6;
+}
+
+.geo-export-intro-title {
+    @apply font-bold text-gray-950 dark:text-white;
+    font-family: var(--geo-display);
+}
+
+.geo-export-intro-text {
+    @apply mt-1 max-w-2xl text-sm text-gray-500 dark:text-gray-400;
+}
+
+.geo-export-list {
+    @apply -my-2 divide-y divide-gray-100 dark:divide-white/5;
+}
+
+.geo-export-row {
+    @apply flex flex-wrap items-center justify-between gap-3 py-3;
+}
+
+.geo-export-file {
+    @apply flex min-w-0 items-center gap-3;
+
+    & strong {
+        @apply block text-sm font-semibold text-gray-950 dark:text-white;
+    }
+
+    & small {
+        @apply block text-xs text-gray-500 dark:text-gray-400;
+    }
+}
+
+.geo-export-format {
+    @apply grid h-10 w-12 shrink-0 place-items-center rounded-lg bg-primary-50 text-[0.68rem] font-extrabold tracking-wide text-primary-700 dark:bg-primary-400/10 dark:text-primary-300;
+}
+
+.geo-export-error {
+    @apply text-danger-600! dark:text-danger-400!;
+}
+
+.geo-export-actions {
+    @apply flex items-center gap-3;
+}

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\DataExport;
 use App\Models\Track;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -101,6 +102,24 @@ Artisan::command('geotrack:backup-db {--keep=30 : Quantas cópias manter}', func
 })->purpose('Cópia de segurança da base de dados para o armazenamento externo');
 
 Schedule::command('geotrack:backup-db')->dailyAt('03:15')->onOneServer()->withoutOverlapping();
+
+// Exportações em fila (fase 5): apaga os ficheiros com mais de 7 dias; a linha fica no histórico como "Expirado".
+Artisan::command('geotrack:prune-exports', function () {
+    $n = 0;
+    DataExport::query()
+        ->where('status', DataExport::READY)
+        ->where('expires_at', '<', now())
+        ->each(function (DataExport $e) use (&$n) {
+            if ($e->path) {
+                Storage::disk('local')->deleteDirectory(dirname($e->path));
+            }
+            $e->update(['status' => DataExport::EXPIRED, 'path' => null]);
+            $n++;
+        });
+    $this->info("Exportações expiradas: {$n}");
+})->purpose('Apaga os ficheiros de exportação com mais de 7 dias');
+
+Schedule::command('geotrack:prune-exports')->dailyAt('03:45')->onOneServer()->withoutOverlapping();
 
 /*
  * Restaurar uma cópia do disco "backups" (docs/GUIA-PRODUCAO.md §15). Sem argumento, lista as cópias.

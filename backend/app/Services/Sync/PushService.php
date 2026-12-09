@@ -28,11 +28,15 @@ class PushService
     /** @var array<string, Project|null> */
     private array $projects = [];
 
-    public function __construct(private FormDataValidator $validator) {}
+    public function __construct(private FormDataValidator $validator, private ConflictNotifier $notifier) {}
 
     public function push(User $user, array $items, ?string $deviceId): array
     {
-        return array_map(fn (array $item) => $this->pushOne($user, $item, $deviceId), $items);
+        $results = array_map(fn (array $item) => $this->pushOne($user, $item, $deviceId), $items);
+
+        $this->notifier->notify($user, $results);
+
+        return $results;
     }
 
     private function pushOne(User $user, array $item, ?string $deviceId): array

@@ -2,10 +2,11 @@
 
 namespace App\Filament\Support;
 
+use App\Jobs\RunDataExport;
+use App\Models\DataExport;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Export\ExportRequest;
-use App\Services\Export\RecordsExporter;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
@@ -33,7 +34,7 @@ class ExportAction
             ->modalDescription($project
                 ? 'Só os registos deste projeto.'
                 : 'Com vários projetos, o ficheiro inclui as colunas project_id e project_name.')
-            ->modalSubmitActionLabel('Descarregar')
+            ->modalSubmitActionLabel('Exportar')
             ->schema([
                 ...($project ? [] : [
                     Toggle::make('all_projects')->label('Exportar todos os projetos')->live(),
@@ -85,20 +86,32 @@ class ExportAction
                     return null;
                 }
 
-                $file = app(RecordsExporter::class)->export(new ExportRequest(
-                    projects: $projects,
-                    format: $data['format'],
-                    from: filled($data['from'] ?? null) ? Carbon::parse($data['from']) : null,
-                    until: filled($data['until'] ?? null) ? Carbon::parse($data['until']) : null,
-                    userId: $data['user_id'] ?? null,
-                    labels: (bool) ($data['labels'] ?? true),
-                ), auth()->user());
+                // Fase 5: o ficheiro é gerado em segundo plano (worker); quando estiver pronto aparece
+                // no sino e em Exportações › Exportações recentes, com "Descarregar".
+                $export = DataExport::create([
+                    'user_id' => auth()->id(),
+                    'format' => $data['format'],
+                    'label' => $projects->count() === 1 ? $projects->first()->name : $projects->count().' projetos',
+                    'params' => [
+                        'project_ids' => $projects->pluck('id')->all(),
+                        'from' => filled($data['from'] ?? null) ? Carbon::parse($data['from'])->toDateString() : null,
+                        'until' => filled($data['until'] ?? null) ? Carbon::parse($data['until'])->toDateString() : null,
+                        'user_id' => $data['user_id'] ?? null,
+                        'labels' => (bool) ($data['labels'] ?? true),
+                    ],
+                ]);
+
+                RunDataExport::dispatch($export);
 
                 Notification::make()->success()
-                    ->title(number_format($file['count'], 0, ',', '.').' registos exportados.')
+                    ->title('Exportação adicionada à fila')
+                    ->body('Avisamos no sino quando o ficheiro estiver pronto. Pode continuar a trabalhar.')
+                    ->actions([
+                        Action::make('open')->label('Ver exportações')->url(route('filament.admin.pages.exportacoes')),
+                    ])
                     ->send();
 
-                return response()->download($file['path'], $file['name'])->deleteFileAfterSend();
+                return null;
             });
     }
 }

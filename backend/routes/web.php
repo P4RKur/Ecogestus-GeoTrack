@@ -25,3 +25,17 @@ Route::get('admin/fotos/{photo:uuid}', function (Photo $photo) {
 
     return redirect()->away($url);
 })->middleware(['web', 'auth'])->name('admin.photo');
+
+// Exportações em fila (fase 5): o ficheiro só se descarrega com sessão de administrador; cada download fica na auditoria.
+Route::get('admin/exportacoes/{export}/descarregar', function (\App\Models\DataExport $export) {
+    abort_unless(auth()->user()?->canAccessPanel(\Filament\Facades\Filament::getPanel('admin')), 403);
+    abort_unless($export->isDownloadable(), 404);
+
+    \App\Services\Audit\AuditLogger::log('export.downloaded', $export, changes: [
+        'export_id' => $export->id,
+        'format' => $export->format,
+        'records' => $export->records,
+    ]);
+
+    return \Illuminate\Support\Facades\Storage::disk('local')->download($export->path, $export->file_name);
+})->middleware(['web', 'auth'])->name('exports.download');

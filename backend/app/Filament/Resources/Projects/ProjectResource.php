@@ -41,6 +41,23 @@ class ProjectResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    // pesquisa global (fase 5)
+    protected static ?int $globalSearchSort = 2;
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'code_prefix', 'client', 'municipality'];
+    }
+
+    public static function getGlobalSearchResultDetails(\Illuminate\Database\Eloquent\Model $record): array
+    {
+        return array_filter([
+            'Prefixo' => $record->code_prefix,
+            'Cliente' => $record->client,
+            'Município' => $record->municipality,
+        ]);
+    }
+
     public static function form(Schema $schema): Schema
     {
         return ProjectForm::configure($schema);

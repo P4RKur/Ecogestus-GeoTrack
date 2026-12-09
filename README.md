@@ -25,6 +25,7 @@ cp .env.example .env && php artisan key:generate
 php artisan migrate --seed
 npm ci && npm run build                    # tema do painel (CSS + fontes em public/build)
 php artisan serve                          # http://localhost:8000/admin
+php artisan queue:work                     # noutro terminal: exportações e avisos do sino
 php artisan test
 ```
 
@@ -54,8 +55,11 @@ docker run --rm -v "%cd%:/app" -v geotrack-backend-node:/app/node_modules -w /ap
   percursos e paragens opcionais). Cada percurso também se exporta sozinho na sua página
 - **Exportações** — Excel (folhas Registos, Fotografias, Perguntas), CSV (";", abre no Excel PT) e GeoJSON;
   um, vários ou todos os projetos (com `project_id`/`project_name`); filtros por período e técnico; respostas em
-  texto legível ou em códigos internos. Também no botão *Exportar* da página do projeto
-- **Equipa** — utilizadores e perfis
+  texto legível ou em códigos internos. Também no botão *Exportar* da página do projeto. O ficheiro é preparado
+  em segundo plano (fila) e fica em *Exportações recentes* com **Descarregar** durante 7 dias
+- **Equipa** — utilizadores e perfis; "ativos hoje" = quem sincronizou hoje
+- **Topo do painel** — pesquisa global (Ctrl+K / ⌘K: registos por código ou resposta, projetos, equipa) e sino
+  com avisos (exportação pronta ou falhada, conflitos novos para rever)
 
 Regras do formulário: [docs/FORMULARIOS.md](docs/FORMULARIOS.md).
 

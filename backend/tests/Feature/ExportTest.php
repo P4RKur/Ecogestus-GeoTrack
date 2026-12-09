@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\Exports;
 use App\Filament\Resources\Projects\Pages\ViewProject;
+use App\Jobs\RunDataExport;
+use App\Models\DataExport;
 use App\Models\Photo;
 use App\Models\Project;
 use App\Services\Export\ExportRequest;
@@ -198,18 +200,60 @@ class ExportTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'project.exported', 'project_id' => $this->sv->id]);
     }
 
-    public function test_panel_actions_download_files(): void
+    public function test_panel_exports_are_queued_notified_downloaded_and_expire(): void
     {
-        $this->actingAs($this->admin());
+        $admin = $this->admin();
+        $this->actingAs($admin);
 
         Livewire::test(ViewProject::class, ['record' => $this->sv->getRouteKey()])
             ->callAction('export', ['format' => 'xlsx', 'labels' => true])
-            ->assertFileDownloaded();
+            ->assertNotified('Exportação adicionada à fila');
 
         Livewire::test(Exports::class)
             ->assertOk()
-            ->callAction('export', ['all_projects' => true, 'format' => 'csv', 'labels' => true])
-            ->assertFileDownloaded();
+            ->callAction('export', ['all_projects' => true, 'format' => 'csv', 'labels' => true]);
+
+        // fila "sync" nos testes: o worker já correu
+        $exports = DataExport::orderBy('id')->get();
+        $this->assertCount(2, $exports);
+        $this->assertSame([DataExport::READY, DataExport::READY], $exports->pluck('status')->all());
+        $this->assertSame($this->sv->name, $exports[0]->label);
+        $this->assertTrue($exports[0]->isDownloadable());
+        $this->assertSame(2, $admin->notifications()->count());
+        $this->assertStringContainsString('Exportação pronta', $admin->notifications()->first()->data['title']);
+
+        Livewire::test(Exports::class)->assertSee('Pronto')->assertSee('Descarregar')->assertSee($this->sv->name);
+
+        $this->get($exports[1]->downloadUrl())->assertOk()->assertDownload($exports[1]->file_name);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'export.downloaded']);
+
+        // técnico (sem painel) não descarrega
+        $this->actingAs($this->technician())->get($exports[1]->downloadUrl())->assertForbidden();
+
+        // ao fim de 7 dias o ficheiro é apagado e a linha fica como histórico
+        $this->travel(DataExport::KEEP_DAYS + 1)->days();
+        $this->artisan('geotrack:prune-exports')->assertSuccessful();
+        $this->assertSame(DataExport::EXPIRED, $exports[0]->fresh()->status);
+        Storage::disk('local')->assertMissing($exports[0]->path);
+        $this->actingAs($admin)->get($exports[0]->downloadUrl())->assertNotFound();
+    }
+
+    public function test_failed_export_is_marked_and_notified(): void
+    {
+        $admin = $this->admin();
+        $export = DataExport::create([
+            'user_id' => $admin->id, 'format' => 'csv', 'label' => 'Projeto apagado',
+            'params' => ['project_ids' => [999999]],
+        ]);
+
+        try {
+            RunDataExport::dispatch($export);
+        } catch (\RuntimeException) {
+            // a fila "sync" volta a lançar a exceção depois de chamar failed()
+        }
+
+        $this->assertSame(DataExport::FAILED, $export->fresh()->status);
+        $this->assertStringContainsString('falhou', $admin->notifications()->first()->data['title']);
     }
 
     public function test_photo_link_requires_admin_session(): void

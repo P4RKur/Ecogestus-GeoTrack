@@ -253,6 +253,9 @@ No Coolify → *Sources* (ou *Git Sources*) → *+ Add* → **GitHub App** → s
 | Docker Compose Location | `/docker-compose.prod.yml` |
 
 *Continue*. O Coolify lê o ficheiro e mostra os serviços **app**, **worker**, **scheduler** e **db**.
+O **worker** prepara as exportações e os avisos do sino do painel; o **scheduler** faz a cópia de segurança diária e
+apaga às 03:45 UTC os ficheiros de exportação com mais de 7 dias (`geotrack:prune-exports`). Sem o worker a
+correr, as exportações ficam "Na fila".
 
 ### 9.3 Domínio
 

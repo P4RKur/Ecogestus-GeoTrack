@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Projects\RelationManagers;
 
 use App\Enums\ProjectRole;
+use App\Filament\Support\LastSeen;
 use App\Services\Audit\AuditLogger;
 use Filament\Actions\AttachAction;
 use Filament\Actions\DetachAction;
@@ -65,7 +66,7 @@ class MembersRelationManager extends RelationManager
                 // (users.role = admin/technician) e um administrador na equipa partia esta coluna.
                 TextColumn::make('project_role')->label('Papel no projeto')->badge()
                     ->state(fn (Model $record) => self::projectRole($record)?->label()),
-                TextColumn::make('last_seen_at')->label('Última sincronização')->since()->placeholder('Nunca'),
+                LastSeen::column(),
             ])
             ->headerActions([
                 AttachAction::make()

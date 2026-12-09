@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Enums\ProjectStatus;
 use App\Enums\UserRole;
+use App\Filament\Support\LastSeen;
 use App\Models\Photo;
 use App\Models\Project;
 use App\Models\Record;
@@ -58,8 +59,9 @@ class StatsOverview extends StatsOverviewWidget
                 ->icon('heroicon-o-camera'),
             Stat::make('Técnicos ativos', User::where('role', UserRole::Technician)->where('is_active', true)
                 ->where('last_seen_at', '>=', now()->subDays(7))->count())
-                ->description('sincronizaram nos últimos 7 dias')
-                ->color('gray')
+                ->description(($today = LastSeen::activeTodayQuery()->where('role', UserRole::Technician)->count())
+                    .' ativos hoje · sincronizaram nos últimos 7 dias')
+                ->color($today ? 'success' : 'gray')
                 ->icon('heroicon-o-user-group'),
         ];
     }

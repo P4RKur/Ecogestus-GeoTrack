@@ -58,7 +58,12 @@ class AdminPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
-            ->databaseNotifications(false)
+            // Sino (fase 5): exportação pronta / falhada e conflitos novos para rever.
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('30s')
+            // Pesquisa global (fase 5): registos, projetos e equipa; Ctrl+K / ⌘K
+            ->globalSearchKeyBindings(['ctrl+k', 'command+k'])
+            ->globalSearchFieldKeyBindingSuffix()
             ->middleware([
                 RestrictPanelHost::class,
                 EncryptCookies::class,

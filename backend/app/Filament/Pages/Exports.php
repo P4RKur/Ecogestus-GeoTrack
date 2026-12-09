@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Support\ExportAction;
 use App\Models\AuditLog;
+use App\Models\DataExport;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
@@ -38,14 +39,21 @@ class Exports extends Page
         return ExportAction::make()->label('Nova exportação')->color('primary')->size('lg');
     }
 
-    /** Últimas exportações feitas (auditoria, ponto 27). */
+    /** Exportações pedidas (fase 5: em fila); a auditoria continua a registar cada uma (ponto 27). */
     public function getRecentExports()
+    {
+        return DataExport::query()->with('user:id,name')->latest('id')->limit(20)->get();
+    }
+
+    /** Exportações anteriores à fila (só no histórico da auditoria). */
+    public function getOlderExports()
     {
         return AuditLog::query()
             ->where('action', 'project.exported')
+            ->where('created_at', '<', DataExport::query()->min('created_at') ?? now())
             ->with(['user:id,name', 'project:id,name'])
             ->latest('id')
-            ->limit(15)
+            ->limit(10)
             ->get();
     }
 }

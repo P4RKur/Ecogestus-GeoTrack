@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Users;
 
 use App\Enums\UserRole;
 use App\Filament\Resources\Users\Pages\ManageUsers;
+use App\Filament\Support\LastSeen;
 use App\Filament\Support\Person;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
@@ -40,6 +41,31 @@ class UserResource extends Resource
 
     protected static ?string $pluralModelLabel = 'utilizadores';
 
+    // pesquisa global (fase 5): abre a Equipa já filtrada por essa pessoa
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?int $globalSearchSort = 3;
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'email'];
+    }
+
+    public static function getGlobalSearchResultDetails(\Illuminate\Database\Eloquent\Model $record): array
+    {
+        /** @var User $record */
+        return array_filter([
+            'Perfil' => $record->role?->label(),
+            'Email' => $record->email,
+            'Estado' => $record->is_active ? null : 'Desativado',
+        ]);
+    }
+
+    public static function getGlobalSearchResultUrl(\Illuminate\Database\Eloquent\Model $record): ?string
+    {
+        return static::getUrl('index', ['tableSearch' => $record->email]);
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(2)->components([
@@ -73,7 +99,7 @@ class UserResource extends Resource
                     ->formatStateUsing(fn (UserRole $state) => $state->label())
                     ->color(fn (UserRole $state) => $state === UserRole::Admin ? 'primary' : 'gray'),
                 TextColumn::make('projects_count')->label('Projetos'),
-                TextColumn::make('last_seen_at')->label('Última sincronização')->since()->placeholder('Nunca')->sortable(),
+                LastSeen::column()->sortable(),
                 IconColumn::make('is_active')->label('Ativo')->boolean(),
             ])
             ->filters([

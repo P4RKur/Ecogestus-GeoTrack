@@ -211,6 +211,27 @@ O protótipo Figma não tem ecrãs da app: aplicaram-se os tokens e componentes 
 - **Ícone** novo (pino com folha, fundo `#0D806B`), normal e adaptativo, gerado de `assets/branding/*.svg` com
   `dart run flutter_launcher_icons`.
 
+## Fase 5 — feito (9 dez 2026)
+
+Aprovado: "Ativos hoje", exportações em fila, pesquisa global e notificações. Recusado: meta/progresso do projeto
+e pontuação 0–100 da operação. 189 testes a passar (5 novos). Migrações só aditivas (`data_exports`,
+`notifications`); nenhum dado existente é alterado. A app não muda.
+
+- **Exportações em fila**: o botão *Exportar* (página Exportações e página do projeto) cria um pedido que o
+  **worker** prepara em segundo plano. Em *Exportações recentes* aparece Na fila → A preparar → **Pronto ·
+  Descarregar** (ou Falhou, com o motivo), e a página atualiza-se sozinha. Os ficheiros ficam no volume
+  `storage` durante 7 dias e depois são apagados (`geotrack:prune-exports`, 03:45 UTC); a linha fica como
+  "Expirado". Só administradores com sessão descarregam, e cada download fica na auditoria (`export.downloaded`).
+  As exportações de mapa (GPX/KML/KMZ) e de percurso continuam imediatas (são pequenas).
+- **Notificações (sino)**: "Exportação pronta" / "A exportação falhou" para quem pediu; "N novos conflitos para
+  rever" para os administradores ativos — um aviso por projeto e por envio da app, com ligação para o registo ou
+  para a lista filtrada. Um aviso que falhe nunca faz falhar a sincronização.
+- **Pesquisa global** (Ctrl+K / ⌘K): registos por código ou por qualquer resposta (só valores, qualquer
+  formulário), projetos por nome/prefixo/cliente/município, equipa por nome/email. A pesquisa da tabela Registos
+  passou a usar a mesma regra.
+- **"Ativos hoje"** = sincronizou hoje (hora de Lisboa), a partir de `last_seen_at`; não é presença "online".
+  Na Equipa (subtítulo e coluna "Hoje, 10:12" em verde), no separador Equipa do projeto e no painel.
+
 ## 5. Plano proposto (por fases, cada uma entregável sozinha)
 
 1. **Correções críticas sem mudança visual**: migração Drift, lost update do painel, tokens, trustProxies, injeção em exportações, 500s do push/fotos, release da app (URL/assinatura/backup).

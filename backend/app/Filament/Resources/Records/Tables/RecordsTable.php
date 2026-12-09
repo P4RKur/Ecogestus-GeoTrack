@@ -29,12 +29,7 @@ class RecordsTable
                 // Código e local juntos, como no Figma ("Código / localização"); a pesquisa cobre os dois.
                 TextColumn::make('code')
                     ->label('Código / local')
-                    ->searchable(query: fn (Builder $query, string $search) => $query->where(fn ($w) => $w
-                        ->where('code', 'ilike', "%{$search}%")
-                        ->orWhereRaw("form_data->>'estabelecimento' ilike ?", ["%{$search}%"])
-                        ->orWhereRaw("form_data->>'horeca_nome' ilike ?", ["%{$search}%"])
-                        ->orWhereRaw("form_data->>'localidade' ilike ?", ["%{$search}%"])
-                        ->orWhereRaw("form_data->>'codigo_contentor' ilike ?", ["%{$search}%"])))
+                    ->searchable(query: fn (Builder $query, string $search) => static::search($query, $search))
                     ->sortable()
                     ->weight('bold')
                     ->placeholder('—')
@@ -94,6 +89,23 @@ class RecordsTable
             ->recordUrl(fn (Record $r) => RecordResource::getUrl('view', ['record' => $r]))
             ->emptyStateHeading('Sem registos')
             ->emptyStateDescription('Os registos aparecem aqui quando os técnicos sincronizam.');
+    }
+
+    /**
+     * Pesquisa por código ou por qualquer resposta do registo (local, estabelecimento, n.º de contentor…),
+     * seja qual for o formulário do projeto. Só os valores, não os nomes dos campos.
+     * Usada na tabela e na pesquisa global do painel.
+     */
+    public static function search(Builder $query, string $search): Builder
+    {
+        $like = '%'.addcslashes(trim($search), '%_\\').'%';
+
+        return $query->where(fn (Builder $w) => $w
+            ->where('code', 'ilike', $like)
+            ->orWhereRaw(
+                "exists (select 1 from jsonb_each_text(case when jsonb_typeof(records.form_data::jsonb) = 'object' then records.form_data::jsonb else '{}'::jsonb end) f where f.value ilike ?)",
+                [$like],
+            ));
     }
 
     public static function state(Record $r): string
