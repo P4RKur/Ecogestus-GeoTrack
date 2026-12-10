@@ -73,6 +73,7 @@ void main() {
           'code': 'SV-2026-000124',
           'version': 1,
           'photos_to_upload': ['ph1'],
+          'photo_numbers': {'ph1': 1},
         });
 
     final progress = await PushService(db, api, deviceId: 'd').pushAll();
@@ -85,6 +86,7 @@ void main() {
     expect(api.pushed.single['form_data'], {'localidade': 'Mindelo'});
     expect((api.pushed.single['photos'] as List).single['uuid'], 'ph1');
     expect(api.uploaded, ['ph1']);
+    expect((await db.select(db.photos).getSingle()).number, 1, reason: 'código da foto SV-2026-000124-1');
     expect((await db.select(db.photos).getSingle()).uploaded, isTrue);
     expect(progress.recordsDone, 1);
     expect(progress.photosDone, 1);

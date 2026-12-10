@@ -38,6 +38,8 @@ class RecordResource extends JsonResource
             'sync_seq' => $this->sync_seq,
             'photos' => $this->photos->map(fn (Photo $p) => [
                 'uuid' => $p->uuid,
+                'number' => $p->number,
+                'code' => $p->code($this->code),
                 'position' => $p->position,
                 'is_primary' => $p->is_primary,
                 'field_key' => $p->field_key,

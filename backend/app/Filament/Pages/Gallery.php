@@ -46,8 +46,8 @@ class Gallery extends Page
     public const SORTS = [
         'recentes' => 'Mais recentes primeiro',
         'antigas' => 'Mais antigas primeiro',
-        'codigo' => 'Código do registo (crescente)',
-        'codigo_desc' => 'Código do registo (decrescente)',
+        'codigo' => 'Código (crescente)',
+        'codigo_desc' => 'Código (decrescente)',
     ];
 
     public const PER_PAGE = AppServiceProvider::PER_PAGE;
@@ -193,7 +193,8 @@ class Gallery extends Page
 
         $page->through(fn (Photo $p) => [
             'id' => $p->uuid,
-            'code' => $p->record->code ?? '—',
+            'code' => $p->code($p->record->code ?? '—'),
+            'download' => $p->stableUrl(download: true),
             'thumb' => $p->stableUrl(thumb: true),
             'full' => $p->stableUrl(),
             'technician' => $p->record->user->name ?? '',
@@ -228,7 +229,11 @@ class Gallery extends Page
             ->whereNotNull('photos.uploaded_at')
             ->when($this->project !== '', fn ($q) => $q->whereIn('photos.project_id', Project::where('uuid', $this->project)->select('id')))
             ->when($withTechnician && $this->technician !== '', fn ($q) => $q->whereIn('records.user_id', User::where('uuid', $this->technician)->select('id')))
-            ->when(trim($this->code) !== '', fn ($q) => $q->where('records.code', 'ilike', '%'.addcslashes(trim($this->code), '%_\\').'%'))
+            // código da foto (SV-2026-000040-1) ou só do registo
+            ->when(trim($this->code) !== '', fn ($q) => $q->whereRaw(
+                "(records.code || coalesce('-' || photos.number, '')) ilike ?",
+                ['%'.addcslashes(trim($this->code), '%_\\').'%'],
+            ))
             ->when($this->validDate($this->from), fn ($q, $d) => $q->whereRaw("{$date} >= ?", [Carbon::parse($d, $tz)->startOfDay()->utc()]))
             ->when($this->validDate($this->to), fn ($q, $d) => $q->whereRaw("{$date} <= ?", [Carbon::parse($d, $tz)->endOfDay()->utc()]));
     }
@@ -238,10 +243,10 @@ class Gallery extends Page
         $date = 'coalesce(photos.captured_at, records.client_created_at)';
 
         return match ($this->sort) {
-            'antigas' => $q->orderByRaw("{$date} asc")->orderBy('records.code')->orderBy('photos.position'),
-            'codigo' => $q->orderBy('records.code')->orderBy('photos.position'),
-            'codigo_desc' => $q->orderByDesc('records.code')->orderBy('photos.position'),
-            default => $q->orderByRaw("{$date} desc")->orderByDesc('records.code')->orderBy('photos.position'),
+            'antigas' => $q->orderByRaw("{$date} asc")->orderBy('records.code')->orderBy('photos.number')->orderBy('photos.position'),
+            'codigo' => $q->orderBy('records.code')->orderBy('photos.number')->orderBy('photos.position'),
+            'codigo_desc' => $q->orderByDesc('records.code')->orderBy('photos.number')->orderBy('photos.position'),
+            default => $q->orderByRaw("{$date} desc")->orderByDesc('records.code')->orderBy('photos.number')->orderBy('photos.position'),
         };
     }
 

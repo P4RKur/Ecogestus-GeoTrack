@@ -14,7 +14,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'geotrack'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -48,6 +48,10 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(projects, projects.syncEpoch);
             await m.addColumn(photos, photos.uploadedAt);
             await m.addColumn(photos, photos.uploadError);
+          }
+          // v5: número de cada foto (código SV-…-000040-1); só uma coluna nova
+          if (from < 5) {
+            await m.addColumn(photos, photos.number);
           }
         },
         beforeOpen: (details) async {

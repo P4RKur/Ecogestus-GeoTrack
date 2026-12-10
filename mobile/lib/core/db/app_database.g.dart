@@ -2633,6 +2633,15 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, Photo> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _numberMeta = const VerificationMeta('number');
+  @override
+  late final GeneratedColumn<int> number = GeneratedColumn<int>(
+    'number',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isPrimaryMeta = const VerificationMeta(
     'isPrimary',
   );
@@ -2778,6 +2787,7 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, Photo> {
     projectUuid,
     localPath,
     position,
+    number,
     isPrimary,
     fieldKey,
     latitude,
@@ -2840,6 +2850,12 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, Photo> {
       context.handle(
         _positionMeta,
         position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
+    if (data.containsKey('number')) {
+      context.handle(
+        _numberMeta,
+        number.isAcceptableOrUnknown(data['number']!, _numberMeta),
       );
     }
     if (data.containsKey('is_primary')) {
@@ -2946,6 +2962,10 @@ class $PhotosTable extends Photos with TableInfo<$PhotosTable, Photo> {
         DriftSqlType.int,
         data['${effectivePrefix}position'],
       )!,
+      number: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}number'],
+      ),
       isPrimary: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_primary'],
@@ -3008,11 +3028,15 @@ class Photo extends DataClass implements Insertable<Photo> {
   final String recordUuid;
   final String projectUuid;
 
-  /// Ficheiro no armazenamento da app, relativo à pasta de documentos (ex.: photos/<registo>/<foto>.jpg; instalações
+  /// Ficheiro no armazenamento da app, relativo à pasta de documentos (ex.: `photos/<registo>/<foto>.jpg`; instalações
   /// antigas têm caminhos absolutos — ver PhotoStorage.file). Nulo para fotos de colegas e para fotos enviadas há
   /// mais de 30 dias (o original apaga-se do telemóvel; vê-se a do servidor).
   final String? localPath;
   final int position;
+
+  /// Número da foto no registo, dado pelo servidor pela hora em que foi tirada (código SV-2026-000040-1). Nulo
+  /// até o servidor o confirmar.
+  final int? number;
   final bool isPrimary;
   final String? fieldKey;
   final double? latitude;
@@ -3038,6 +3062,7 @@ class Photo extends DataClass implements Insertable<Photo> {
     required this.projectUuid,
     this.localPath,
     required this.position,
+    this.number,
     required this.isPrimary,
     this.fieldKey,
     this.latitude,
@@ -3061,6 +3086,9 @@ class Photo extends DataClass implements Insertable<Photo> {
       map['local_path'] = Variable<String>(localPath);
     }
     map['position'] = Variable<int>(position);
+    if (!nullToAbsent || number != null) {
+      map['number'] = Variable<int>(number);
+    }
     map['is_primary'] = Variable<bool>(isPrimary);
     if (!nullToAbsent || fieldKey != null) {
       map['field_key'] = Variable<String>(fieldKey);
@@ -3103,6 +3131,9 @@ class Photo extends DataClass implements Insertable<Photo> {
           ? const Value.absent()
           : Value(localPath),
       position: Value(position),
+      number: number == null && nullToAbsent
+          ? const Value.absent()
+          : Value(number),
       isPrimary: Value(isPrimary),
       fieldKey: fieldKey == null && nullToAbsent
           ? const Value.absent()
@@ -3147,6 +3178,7 @@ class Photo extends DataClass implements Insertable<Photo> {
       projectUuid: serializer.fromJson<String>(json['projectUuid']),
       localPath: serializer.fromJson<String?>(json['localPath']),
       position: serializer.fromJson<int>(json['position']),
+      number: serializer.fromJson<int?>(json['number']),
       isPrimary: serializer.fromJson<bool>(json['isPrimary']),
       fieldKey: serializer.fromJson<String?>(json['fieldKey']),
       latitude: serializer.fromJson<double?>(json['latitude']),
@@ -3170,6 +3202,7 @@ class Photo extends DataClass implements Insertable<Photo> {
       'projectUuid': serializer.toJson<String>(projectUuid),
       'localPath': serializer.toJson<String?>(localPath),
       'position': serializer.toJson<int>(position),
+      'number': serializer.toJson<int?>(number),
       'isPrimary': serializer.toJson<bool>(isPrimary),
       'fieldKey': serializer.toJson<String?>(fieldKey),
       'latitude': serializer.toJson<double?>(latitude),
@@ -3191,6 +3224,7 @@ class Photo extends DataClass implements Insertable<Photo> {
     String? projectUuid,
     Value<String?> localPath = const Value.absent(),
     int? position,
+    Value<int?> number = const Value.absent(),
     bool? isPrimary,
     Value<String?> fieldKey = const Value.absent(),
     Value<double?> latitude = const Value.absent(),
@@ -3209,6 +3243,7 @@ class Photo extends DataClass implements Insertable<Photo> {
     projectUuid: projectUuid ?? this.projectUuid,
     localPath: localPath.present ? localPath.value : this.localPath,
     position: position ?? this.position,
+    number: number.present ? number.value : this.number,
     isPrimary: isPrimary ?? this.isPrimary,
     fieldKey: fieldKey.present ? fieldKey.value : this.fieldKey,
     latitude: latitude.present ? latitude.value : this.latitude,
@@ -3233,6 +3268,7 @@ class Photo extends DataClass implements Insertable<Photo> {
           : this.projectUuid,
       localPath: data.localPath.present ? data.localPath.value : this.localPath,
       position: data.position.present ? data.position.value : this.position,
+      number: data.number.present ? data.number.value : this.number,
       isPrimary: data.isPrimary.present ? data.isPrimary.value : this.isPrimary,
       fieldKey: data.fieldKey.present ? data.fieldKey.value : this.fieldKey,
       latitude: data.latitude.present ? data.latitude.value : this.latitude,
@@ -3262,6 +3298,7 @@ class Photo extends DataClass implements Insertable<Photo> {
           ..write('projectUuid: $projectUuid, ')
           ..write('localPath: $localPath, ')
           ..write('position: $position, ')
+          ..write('number: $number, ')
           ..write('isPrimary: $isPrimary, ')
           ..write('fieldKey: $fieldKey, ')
           ..write('latitude: $latitude, ')
@@ -3285,6 +3322,7 @@ class Photo extends DataClass implements Insertable<Photo> {
     projectUuid,
     localPath,
     position,
+    number,
     isPrimary,
     fieldKey,
     latitude,
@@ -3307,6 +3345,7 @@ class Photo extends DataClass implements Insertable<Photo> {
           other.projectUuid == this.projectUuid &&
           other.localPath == this.localPath &&
           other.position == this.position &&
+          other.number == this.number &&
           other.isPrimary == this.isPrimary &&
           other.fieldKey == this.fieldKey &&
           other.latitude == this.latitude &&
@@ -3327,6 +3366,7 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
   final Value<String> projectUuid;
   final Value<String?> localPath;
   final Value<int> position;
+  final Value<int?> number;
   final Value<bool> isPrimary;
   final Value<String?> fieldKey;
   final Value<double?> latitude;
@@ -3346,6 +3386,7 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
     this.projectUuid = const Value.absent(),
     this.localPath = const Value.absent(),
     this.position = const Value.absent(),
+    this.number = const Value.absent(),
     this.isPrimary = const Value.absent(),
     this.fieldKey = const Value.absent(),
     this.latitude = const Value.absent(),
@@ -3366,6 +3407,7 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
     required String projectUuid,
     this.localPath = const Value.absent(),
     this.position = const Value.absent(),
+    this.number = const Value.absent(),
     this.isPrimary = const Value.absent(),
     this.fieldKey = const Value.absent(),
     this.latitude = const Value.absent(),
@@ -3388,6 +3430,7 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
     Expression<String>? projectUuid,
     Expression<String>? localPath,
     Expression<int>? position,
+    Expression<int>? number,
     Expression<bool>? isPrimary,
     Expression<String>? fieldKey,
     Expression<double>? latitude,
@@ -3408,6 +3451,7 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
       if (projectUuid != null) 'project_uuid': projectUuid,
       if (localPath != null) 'local_path': localPath,
       if (position != null) 'position': position,
+      if (number != null) 'number': number,
       if (isPrimary != null) 'is_primary': isPrimary,
       if (fieldKey != null) 'field_key': fieldKey,
       if (latitude != null) 'latitude': latitude,
@@ -3430,6 +3474,7 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
     Value<String>? projectUuid,
     Value<String?>? localPath,
     Value<int>? position,
+    Value<int?>? number,
     Value<bool>? isPrimary,
     Value<String?>? fieldKey,
     Value<double?>? latitude,
@@ -3450,6 +3495,7 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
       projectUuid: projectUuid ?? this.projectUuid,
       localPath: localPath ?? this.localPath,
       position: position ?? this.position,
+      number: number ?? this.number,
       isPrimary: isPrimary ?? this.isPrimary,
       fieldKey: fieldKey ?? this.fieldKey,
       latitude: latitude ?? this.latitude,
@@ -3483,6 +3529,9 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
     }
     if (position.present) {
       map['position'] = Variable<int>(position.value);
+    }
+    if (number.present) {
+      map['number'] = Variable<int>(number.value);
     }
     if (isPrimary.present) {
       map['is_primary'] = Variable<bool>(isPrimary.value);
@@ -3534,6 +3583,7 @@ class PhotosCompanion extends UpdateCompanion<Photo> {
           ..write('projectUuid: $projectUuid, ')
           ..write('localPath: $localPath, ')
           ..write('position: $position, ')
+          ..write('number: $number, ')
           ..write('isPrimary: $isPrimary, ')
           ..write('fieldKey: $fieldKey, ')
           ..write('latitude: $latitude, ')
@@ -7627,6 +7677,7 @@ typedef $$PhotosTableCreateCompanionBuilder = PhotosCompanion Function({
   required String projectUuid,
   Value<String?> localPath,
   Value<int> position,
+  Value<int?> number,
   Value<bool> isPrimary,
   Value<String?> fieldKey,
   Value<double?> latitude,
@@ -7647,6 +7698,7 @@ typedef $$PhotosTableUpdateCompanionBuilder = PhotosCompanion Function({
   Value<String> projectUuid,
   Value<String?> localPath,
   Value<int> position,
+  Value<int?> number,
   Value<bool> isPrimary,
   Value<String?> fieldKey,
   Value<double?> latitude,
@@ -7693,6 +7745,11 @@ class $$PhotosTableFilterComposer
 
   ColumnFilters<int> get position => $composableBuilder(
     column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get number => $composableBuilder(
+    column: $table.number,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7791,6 +7848,11 @@ class $$PhotosTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get number => $composableBuilder(
+    column: $table.number,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isPrimary => $composableBuilder(
     column: $table.isPrimary,
     builder: (column) => ColumnOrderings(column),
@@ -7880,6 +7942,9 @@ class $$PhotosTableAnnotationComposer
   GeneratedColumn<int> get position =>
       $composableBuilder(column: $table.position, builder: (column) => column);
 
+  GeneratedColumn<int> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => column);
+
   GeneratedColumn<bool> get isPrimary =>
       $composableBuilder(column: $table.isPrimary, builder: (column) => column);
 
@@ -7956,6 +8021,7 @@ class $$PhotosTableTableManager
                 Value<String> projectUuid = const Value.absent(),
                 Value<String?> localPath = const Value.absent(),
                 Value<int> position = const Value.absent(),
+                Value<int?> number = const Value.absent(),
                 Value<bool> isPrimary = const Value.absent(),
                 Value<String?> fieldKey = const Value.absent(),
                 Value<double?> latitude = const Value.absent(),
@@ -7975,6 +8041,7 @@ class $$PhotosTableTableManager
                 projectUuid: projectUuid,
                 localPath: localPath,
                 position: position,
+                number: number,
                 isPrimary: isPrimary,
                 fieldKey: fieldKey,
                 latitude: latitude,
@@ -7996,6 +8063,7 @@ class $$PhotosTableTableManager
                 required String projectUuid,
                 Value<String?> localPath = const Value.absent(),
                 Value<int> position = const Value.absent(),
+                Value<int?> number = const Value.absent(),
                 Value<bool> isPrimary = const Value.absent(),
                 Value<String?> fieldKey = const Value.absent(),
                 Value<double?> latitude = const Value.absent(),
@@ -8015,6 +8083,7 @@ class $$PhotosTableTableManager
                 projectUuid: projectUuid,
                 localPath: localPath,
                 position: position,
+                number: number,
                 isPrimary: isPrimary,
                 fieldKey: fieldKey,
                 latitude: latitude,

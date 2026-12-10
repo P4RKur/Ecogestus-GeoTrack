@@ -232,6 +232,25 @@ e pontuação 0–100 da operação. 189 testes a passar (5 novos). Migrações 
 - **"Ativos hoje"** = sincronizou hoje (hora de Lisboa), a partir de `last_seen_at`; não é presença "online".
   Na Equipa (subtítulo e coluna "Hoje, 10:12" em verde), no separador Equipa do projeto e no painel.
 
+## Depois da fase 5 — código de cada fotografia (10 dez 2026)
+
+Cada foto passa a ter código próprio: código do registo + número pela ordem em que foi tirada
+(`SV-2026-000040-1`, `-2`…). Decidido: **gravado e fixo**, visível no painel, nas exportações, no nome do
+ficheiro descarregado e na app.
+
+- Migração `add_number_to_photos`: só acrescenta `photos.number` e numera as fotos existentes pela hora da
+  fotografia (sem hora: a de chegada ao servidor; empate: posição). Nenhum outro valor muda (o `sync_seq` de cada
+  foto sobe, é o contador de sincronização). Sobe o `sync_epoch` dos projetos com fotos, para as apps voltarem a
+  descarregar os registos já com os números.
+- Fotos novas: o servidor numera-as ao recebê-las, a seguir ao maior número do registo. Apagar uma foto não
+  renumera as outras. Guarda-se só o número: se o código do registo mudar (`geotrack:move-records`), o das fotos
+  acompanha.
+- Painel: código por baixo de cada foto (Galeria e página do registo) e botão **Descarregar** → ficheiro
+  `SV-2026-000040-1.jpg`. A pesquisa da Galeria aceita o código da foto.
+- Exportações: coluna "Código da fotografia" na folha Fotografias; "Códigos das fotografias" no CSV/GeoJSON.
+- App (base de dados v5): mostra o código sobre cada foto e no título da foto ampliada; antes de o servidor
+  confirmar, "Foto N · por sincronizar".
+
 ## 5. Plano proposto (por fases, cada uma entregável sozinha)
 
 1. **Correções críticas sem mudança visual**: migração Drift, lost update do painel, tokens, trustProxies, injeção em exportações, 500s do push/fotos, release da app (URL/assinatura/backup).

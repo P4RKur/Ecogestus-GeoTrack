@@ -264,6 +264,13 @@ class PushService {
     await (_db.update(_db.photos)
           ..where((p) => p.recordUuid.equals(sent.uuid) & p.uploaded.equals(false) & p.uuid.isNotIn(toUpload.toList())))
         .write(PhotosCompanion(uploaded: const Value(true), uploadedAt: Value(DateTime.now()), uploadError: const Value(null)));
+
+    // Número de cada foto dado pelo servidor (código SV-2026-000040-1).
+    final numbers = (result['photo_numbers'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    for (final e in numbers.entries) {
+      await (_db.update(_db.photos)..where((p) => p.uuid.equals(e.key)))
+          .write(PhotosCompanion(number: Value((e.value as num).toInt())));
+    }
   }
 
   // ------------------------------------------------------------------ fotos

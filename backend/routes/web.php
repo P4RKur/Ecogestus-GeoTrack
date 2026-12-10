@@ -13,8 +13,10 @@ Route::get('photos/{photo:uuid}/file', function (Request $request, Photo $photo,
     $key = $request->boolean('thumb') ? ($thumbnails->ensure($photo) ?? $photo->storage_key) : $photo->storage_key;
     abort_unless($key && Photo::disk()->exists($key), 404);
 
-    // privado: o URL é assinado e expira; o browser pode reutilizar enquanto for válido
-    return Photo::disk()->response($key, headers: ['Cache-Control' => 'private, max-age=3600']);
+    // privado: o URL é assinado e expira; o browser pode reutilizar enquanto for válido.
+    // Nome do ficheiro = código da foto (SV-2026-000040-1.jpg); com ?download=1 descarrega em vez de abrir.
+    return Photo::disk()->response($key, $photo->downloadName(), ['Cache-Control' => 'private, max-age=3600'],
+        $request->boolean('download') ? 'attachment' : 'inline');
 })->middleware('signed')->name('photos.file');
 
 // Link permanente para uma fotografia (usado nas exportações): só administradores com sessão;

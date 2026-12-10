@@ -8,7 +8,8 @@ import 'package:geotrack/core/db/app_database.dart';
 /// Atualizações da app instalada: a base de dados local tem de abrir e manter os dados, venha de que versão vier.
 ///
 /// As versões antigas reconstroem-se a partir da atual, retirando o que cada versão acrescentou
-/// (v2: percursos; v3: formulário do percurso, pausas e descargas). As outras tabelas não mudaram desde a v1.
+/// (v2: percursos; v3: formulário do percurso, pausas e descargas; v4: ressincronização e prazo das fotos;
+/// v5: número de cada foto). As outras tabelas não mudaram desde a v1.
 void main() {
   late File file;
 
@@ -36,6 +37,13 @@ void main() {
           syncState: SyncState.pending,
         ));
 
+    // v5
+    await db.customStatement('ALTER TABLE photos DROP COLUMN number');
+    if (version >= 4) {
+      await db.customStatement('PRAGMA user_version = $version');
+      await db.close();
+      return;
+    }
     // v4
     await db.customStatement('ALTER TABLE projects DROP COLUMN sync_epoch');
     await db.customStatement('ALTER TABLE photos DROP COLUMN uploaded_at');
@@ -62,8 +70,8 @@ void main() {
     await db.close();
   }
 
-  for (final from in [1, 2, 3]) {
-    test('v$from → v4 abre e mantém os registos por enviar', () async {
+  for (final from in [1, 2, 3, 4]) {
+    test('v$from → v5 abre e mantém os registos por enviar', () async {
       await buildOldDatabase(from);
 
       final db = AppDatabase(NativeDatabase(file));
@@ -83,11 +91,12 @@ void main() {
           ));
       expect((await db.select(db.tracks).getSingle()).pauses, 1);
       expect(await db.select(db.trackEvents).get(), isEmpty);
-      expect((await db.customSelect('PRAGMA user_version').getSingle()).data.values.first, 4);
+      expect((await db.customSelect('PRAGMA user_version').getSingle()).data.values.first, 5);
       expect((await db.select(db.projects).get()), isEmpty);
       await db.into(db.photos).insert(PhotosCompanion.insert(
-            uuid: 'ph-1', recordUuid: 'rec-1', projectUuid: 'proj-1', uploadError: const Value('forbidden')));
-      expect((await db.select(db.photos).getSingle()).uploadError, 'forbidden');
+            uuid: 'ph-1', recordUuid: 'rec-1', projectUuid: 'proj-1', uploadError: const Value('forbidden'), number: const Value(2)));
+      final photo = await db.select(db.photos).getSingle();
+      expect((photo.uploadError, photo.number), ('forbidden', 2));
       await db.close();
     });
   }

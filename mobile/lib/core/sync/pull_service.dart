@@ -182,6 +182,7 @@ class PullService {
             projectUuid: r['project_uuid'] as String,
             localPath: Value(existing?.localPath),
             position: Value(p['position'] as int? ?? 0),
+            number: Value((p['number'] as num?)?.toInt()),
             isPrimary: Value(p['is_primary'] == true),
             fieldKey: Value(p['field_key'] as String?),
             capturedAt: Value(_date(p['captured_at'])),

@@ -232,6 +232,8 @@ class PushService
         if (! empty($item['deleted_photos'])) {
             $record->photos()->whereIn('uuid', $item['deleted_photos'])->get()->each->delete();
         }
+
+        Photo::assignNumbers($record); // fotos novas: SV-…-000040-3, pela hora em que foram tiradas
     }
 
     private function accepted(string $status, Record $record): array
@@ -243,6 +245,8 @@ class PushService
             'version' => $record->version,
             'has_conflict' => $record->has_conflict,
             'photos_to_upload' => $record->photos()->whereNull('uploaded_at')->pluck('uuid')->all(),
+            // número de cada foto (a app mostra o código SV-…-000040-1 logo após enviar)
+            'photo_numbers' => (object) $record->photos()->whereNotNull('number')->pluck('number', 'uuid')->all(),
         ];
     }
 

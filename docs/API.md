@@ -55,6 +55,10 @@ Resposta — um resultado por item, pela mesma ordem:
 | `conflict` | Alguém alterou antes; a proposta ficou guardada para o admin decidir | marcar "em revisão"; o próximo pull traz a versão do servidor |
 | `rejected` | `reason`: `forbidden`, `project_closed`, `validation` (+`errors`), `unknown_form_version`, `project_mismatch` | manter localmente, mostrar erro, não reenviar em ciclo |
 
+Os resultados aceites trazem também `photo_numbers` (`{uuid da foto: número}`): o número de cada foto no registo,
+dado pelo servidor pela hora em que foi tirada e que nunca muda. O código da foto é `code` + `-` + número
+(`SV-2026-000124-1`, `-2`…). O pull traz `number` e `code` em cada foto.
+
 Regras: campos ocultos pela lógica condicional e chaves desconhecidas são descartados; o técnico só altera registos
 próprios (gestores do projeto e admins alteram todos); projetos arquivados só aceitam registos com
 `client_created_at` anterior ao arquivo.

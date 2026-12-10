@@ -112,6 +112,7 @@ class RecordsExporter
         $tail = $req->labels ? ['Link no painel', 'ID do registo'] : ['admin_url', 'record_uuid'];
         if ($withPhotoLinks) {
             $tail[] = $req->labels ? 'Links das fotografias' : 'photo_urls';
+            $tail[] = $req->labels ? 'Códigos das fotografias' : 'photo_codes';
         }
 
         return [...$project, ...$base, ...array_map(fn ($f) => $req->labels ? $f['label'] : $f['key'], array_values($fields)), ...$tail];
@@ -151,6 +152,7 @@ class RecordsExporter
 
         if ($withPhotoLinks) {
             $row[] = $r->photos->map(fn (Photo $p) => route('admin.photo', $p->uuid))->implode(' | ');
+            $row[] = $r->photos->map(fn (Photo $p) => $p->code($r->code))->implode(' | ');
         }
 
         return $row;
@@ -240,12 +242,12 @@ class RecordsExporter
         // Folha 2: fotografias (uma linha por foto, sempre associada a projeto e registo — ponto 23)
         $writer->addNewSheetAndMakeItCurrent()->setName('Fotografias');
         $writer->addRow($this->xlsxRow($req->labels
-            ? ['Projeto', 'Código do registo', 'N.º', 'Principal', 'Data', 'Ficheiro', 'Link no painel', 'ID do registo']
-            : ['project_name', 'record_code', 'position', 'is_primary', 'captured_at', 'file', 'admin_url', 'record_uuid'], $bold));
+            ? ['Projeto', 'Código do registo', 'Código da fotografia', 'N.º', 'Principal', 'Data', 'Ficheiro', 'Link no painel', 'ID do registo']
+            : ['project_name', 'record_code', 'photo_code', 'position', 'is_primary', 'captured_at', 'file', 'admin_url', 'record_uuid'], $bold));
         $this->each($req, function (Record $r) use ($writer, $req) {
             foreach ($r->photos as $p) {
                 $writer->addRow($this->xlsxRow([
-                    $r->project->name, $r->code, $p->position + 1,
+                    $r->project->name, $r->code, $p->code($r->code), $p->position + 1,
                     $req->labels ? ($p->is_primary ? 'Sim' : 'Não') : (int) $p->is_primary,
                     $p->captured_at?->copy()->timezone(config('geotrack.display_timezone'))->format('d/m/Y H:i'),
                     $p->storage_key ? basename($p->storage_key) : ($req->labels ? 'ainda não recebida' : null),

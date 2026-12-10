@@ -50,10 +50,23 @@ class RecordDetailScreen extends ConsumerWidget {
           SizedBox(
             height: 220,
             child: PageView(children: [
-              for (final p in photos.where((p) => !p.deleted))
+              for (final (i, p) in photos.where((p) => !p.deleted).indexed)
                 GestureDetector(
-                  onTap: () => _openPhoto(context, p),
-                  child: RecordPhoto(photo: p, cacheWidth: 1000),
+                  onTap: () => _openPhoto(context, p, photoCode(record, p, index: i)),
+                  child: Stack(fit: StackFit.expand, children: [
+                    RecordPhoto(photo: p, cacheWidth: 1000),
+                    Positioned(
+                      left: 10,
+                      bottom: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: .6), borderRadius: BorderRadius.circular(999)),
+                        child: Text(photoCode(record, p, index: i),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5,
+                                fontFeatures: [FontFeature.tabularFigures()])),
+                      ),
+                    ),
+                  ]),
                 ),
             ]),
           ),
@@ -137,10 +150,10 @@ class RecordDetailScreen extends ConsumerWidget {
     };
   }
 
-  void _openPhoto(BuildContext context, Photo photo) => Navigator.of(context).push(MaterialPageRoute<void>(
+  void _openPhoto(BuildContext context, Photo photo, String code) => Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           backgroundColor: Colors.black,
-          appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+          appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text(code)),
           body: InteractiveViewer(maxScale: 6, child: Center(child: RecordPhoto(photo: photo, fit: BoxFit.contain))),
         ),
       ));

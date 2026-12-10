@@ -100,9 +100,9 @@
             </x-filament::input.wrapper>
         </label>
         <label class="gt-field" style="width:11rem">
-            <span>Código do registo</span>
+            <span>Código</span>
             <x-filament::input.wrapper>
-                <x-filament::input type="search" wire:model.live.debounce.400ms="code" placeholder="ex.: 000123" />
+                <x-filament::input type="search" wire:model.live.debounce.400ms="code" placeholder="ex.: 000123-1" />
             </x-filament::input.wrapper>
         </label>
         <label class="gt-field">
@@ -163,7 +163,7 @@
                 @foreach ($items as $i => $photo)
                     <button type="button" class="gt-tile" @click="show({{ $i }})"
                             title="{{ $photo['code'] }} · {{ $photo['technician'] }} · {{ $photo['date'] }}">
-                        <img class="gt-thumb" src="{{ $photo['thumb'] }}" alt="Fotografia do registo {{ $photo['code'] }}" loading="lazy" decoding="async">
+                        <img class="gt-thumb" src="{{ $photo['thumb'] }}" alt="Fotografia {{ $photo['code'] }}" loading="lazy" decoding="async">
                         <span class="gt-caption">{{ $photo['code'] }}</span>
                     </button>
                 @endforeach
@@ -183,7 +183,10 @@
                             <span class="gt-box-code" x-text="current.code"></span>
                             <span class="gt-box-meta" x-text="[current.technician, current.date, current.project].filter(Boolean).join(' · ')"></span>
                             <span class="gt-box-meta" x-text="(open + 1) + ' de ' + items.length + ' nesta página'"></span>
-                            <a class="gt-box-link" :href="current.url">Abrir registo →</a>
+                            <span style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center">
+                                <a class="gt-box-link" :href="current.download" x-show="current.download">Descarregar</a>
+                                <a class="gt-box-link" :href="current.url">Abrir registo →</a>
+                            </span>
                         </div>
                     </template>
                 </div>

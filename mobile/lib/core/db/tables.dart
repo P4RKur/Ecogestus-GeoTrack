@@ -106,6 +106,10 @@ class Photos extends Table {
   /// mais de 30 dias (o original apaga-se do telemóvel; vê-se a do servidor).
   TextColumn get localPath => text().nullable()();
   IntColumn get position => integer().withDefault(const Constant(0))();
+
+  /// Número da foto no registo, dado pelo servidor pela hora em que foi tirada (código SV-2026-000040-1). Nulo
+  /// até o servidor o confirmar.
+  IntColumn get number => integer().nullable()();
   BoolColumn get isPrimary => boolean().withDefault(const Constant(false))();
   TextColumn get fieldKey => text().nullable()();
   RealColumn get latitude => real().nullable()();

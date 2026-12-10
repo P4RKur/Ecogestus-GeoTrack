@@ -127,3 +127,8 @@ class _RecordTile extends StatelessWidget {
     );
   }
 }
+
+/// Código da fotografia: código do registo + número dado pelo servidor (SV-2026-000040-1).
+/// Antes de o servidor o confirmar: "Foto N · por sincronizar" (N = ordem no registo).
+String photoCode(Record r, Photo p, {required int index}) =>
+    r.code != null && p.number != null ? '${r.code}-${p.number}' : 'Foto ${index + 1} · por sincronizar';

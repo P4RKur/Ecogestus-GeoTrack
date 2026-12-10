@@ -103,7 +103,8 @@ class ExportTest extends TestCase
 
         $this->assertCount(2, $sheets['Fotografias']);
         $this->assertSame('SV-2026-000001', $sheets['Fotografias'][1][1]);
-        $this->assertStringContainsString('/admin/fotos/', $sheets['Fotografias'][1][6]);
+        $this->assertSame('SV-2026-000001-1', $sheets['Fotografias'][1][2], 'Código da fotografia.');
+        $this->assertStringContainsString('/admin/fotos/', $sheets['Fotografias'][1][7]);
 
         $keys = array_column(array_slice($sheets['Perguntas'], 1), 2);
         $this->assertContains('contentor_capacidade', $keys);
