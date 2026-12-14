@@ -7,6 +7,20 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/admin');
 
+// Mapas da GESAMB (docs/GESAMB-MAPAS.md): página pública, sem login nem dados da base de dados,
+// fora dos motores de busca. O ficheiro é gerado por resources/gesamb-mapas/estilo-geotrack.mjs.
+// no-cache + Last-Modified: o browser confirma sempre se há versão nova (304 quando não há).
+Route::get('gesamb-mapas', function (Request $request) {
+    $response = response()->file(resource_path('gesamb-mapas/index.html'), [
+        'Content-Type' => 'text/html; charset=utf-8',
+        'X-Robots-Tag' => 'noindex, nofollow',
+        'Cache-Control' => 'no-cache, public',
+    ]);
+    $response->isNotModified($request);
+
+    return $response;
+})->name('gesamb-mapas');
+
 // Serve fotografias quando o disco não suporta URLs temporários (ex: disco local em dev).
 // Com ?thumb=1 serve a miniatura, gerada na primeira vez (Galeria do painel).
 Route::get('photos/{photo:uuid}/file', function (Request $request, Photo $photo, PhotoThumbnails $thumbnails) {
