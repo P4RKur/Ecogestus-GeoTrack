@@ -37,8 +37,8 @@ telemóvel (ou no emulador: `http://10.0.2.2:8001/gesamb-mapas`).
 
 ## Publicar [Você + Claude]
 
-A página entra no mesmo ramo da renovação e é publicada com ela (juntar `renovacao/fase-1` ao `main` → o Coolify
-publica sozinho). Se for urgente antes disso, crio um ramo a partir do `main` só com a página.
+Publicada à parte da renovação: ramo `gesamb-mapas`, criado a partir do `main` só com a página → juntar ao
+`main` → o Coolify publica sozinho. Quando a renovação for para o `main`, a página já lá está.
 
 Depois confirmar em `https://geotrack.ecogestus.com/gesamb-mapas` numa janela anónima e no telemóvel com dados
 móveis.
