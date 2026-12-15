@@ -1,5 +1,6 @@
 // Aplica a identidade visual do GeoTrack ao mapa da GESAMB feito por fora (HTML único com 5 zonas).
-// Só muda o aspeto (cores, letra, painéis, botões, marcadores); dados e funcionalidades ficam como no original.
+// Só muda o aspeto (cores, letra, painéis, botões, marcadores) e a arrumação para o mapa ficar amplo
+// (cabeçalho numa linha, painéis que abrem por botões, ecrã inteiro); dados e funcionalidades ficam como no original.
 //
 // Uso (na pasta backend, depois de `npm run build` para existirem as fontes em public/build):
 //   node resources/gesamb-mapas/estilo-geotrack.mjs <ficheiro-recebido.html>
@@ -122,13 +123,73 @@ select:focus,input:focus-visible,button:focus-visible{outline:2px solid ${GT.gre
 #expModal .ft button#expGo:hover{background:${GT.greenDark};border-color:${GT.greenDark}}
 #expModal .ft button#expGo:disabled{opacity:.5;cursor:default}
 #hintM{background:rgba(16,43,38,.9);border-radius:999px;padding:7px 14px}
+
+/* ---- mapa amplo: painéis fechados até serem pedidos, botões por cima do mapa ---- */
+#title,#toggle,#expBtn{display:none!important}
+.gt-bar{position:absolute;z-index:1001;top:10px;display:flex;gap:6px}
+.gt-bar.l{left:10px}.gt-bar.r{right:56px}
+.gt-btn{display:inline-flex;align-items:center;gap:7px;font:600 12.5px ${SANS};color:${GT.ink};background:rgba(255,255,255,.97);border:1px solid ${GT.line};border-radius:11px;padding:8px 12px;cursor:pointer;box-shadow:0 6px 18px rgba(23,37,33,.12);transition:background .15s,border-color .15s,color .15s}
+.gt-btn:hover{border-color:${GT.green};color:${GT.greenDark}}
+.gt-btn[aria-pressed=true]{background:${GT.green};border-color:${GT.green};color:#fff}
+#legend,#poi{display:none!important;top:58px!important;bottom:30px!important;max-height:none!important;width:300px;box-sizing:border-box;padding-top:0!important}
+#legend{left:10px!important}
+#poi{right:10px!important;left:auto!important}
+body.show-legend #legend,body.show-poi #poi{display:block!important;animation:gtIn .16s ease-out}
+@keyframes gtIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.gt-head{position:sticky;top:0;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;background:#fff;margin:0 -14px 10px;padding:12px 14px 10px;border-bottom:1px solid ${GT.line}}
+.gt-head b{font:800 14px ${DISPLAY};color:${GT.ink};display:block}
+.gt-head small{display:block;font-size:11.5px;color:${GT.muted};line-height:1.45;margin-top:3px}
+#legend .gt-x,#poi .gt-x{flex:none;border:0;background:none;color:${GT.muted};border-radius:8px;width:28px;height:28px;display:grid;place-items:center;cursor:pointer;padding:0;margin:0}
+#legend .gt-x:hover,#poi .gt-x:hover{background:${GT.soft};color:${GT.ink}}
+.leaflet-bottom.leaflet-right .leaflet-control-zoom{margin-bottom:6px}
+.maponly .gt-bar{display:none!important}
 @media (max-width:700px){
-  #title{right:58px;padding:8px 12px}
-  #title h1{font-size:15px}
-  #poi{top:auto;bottom:66px;max-height:38vh}
-  #legend.open ~ #poi{display:none}
+  .gt-btn .t{display:none}
+  .gt-btn{padding:9px 10px}
+  #legend,#poi{top:auto!important;bottom:28px!important;left:8px!important;right:8px!important;width:auto!important;max-height:62vh!important}
 }
 `;
+
+const ICON = {
+    legend: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg>',
+    poi: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 10h16l-1.5-5h-13z"/><path d="M5 10v9h14v-9M10 19v-5h4v5"/></svg>',
+    exp: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    full: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+};
+
+// Botões por cima do mapa; abrem/fecham os painéis do original (legenda, estabelecimentos) e chamam o "Exportar" dele.
+const ZONE_JS = `<script>
+(function(){
+  const B=document.body, $=id=>document.getElementById(id), I=${JSON.stringify(ICON)};
+  try{ map.zoomControl.setPosition('bottomright'); }catch(e){}
+  const btn=(icon,txt)=>{const b=document.createElement('button');b.type='button';b.className='gt-btn';b.innerHTML=I[icon]+'<span class="t">'+txt+'</span>';return b;};
+  const L1=document.createElement('div'); L1.className='gt-bar l';
+  const R1=document.createElement('div'); R1.className='gt-bar r';
+  const bLeg=btn('legend','Legenda e filtros'), bPoi=btn('poi','Estabelecimentos'), bExp=btn('exp','Exportar'), bFull=btn('full','Ecrã inteiro');
+  L1.append(bLeg,bPoi); R1.append(bExp,bFull); B.append(L1,R1);
+  function head(panel,title,sub,onClose){ const h=document.createElement('div'); h.className='gt-head';
+    const t=document.createElement('div'); t.innerHTML='<b></b>'; t.firstChild.textContent=title; if(sub) t.appendChild(sub);
+    const x=document.createElement('button'); x.type='button'; x.className='gt-x'; x.title='Fechar'; x.setAttribute('aria-label','Fechar'); x.innerHTML=I.close; x.onclick=onClose;
+    h.append(t,x); panel.prepend(h); }
+  // o resumo da zona (antes no cartão do título) passa para o topo da legenda
+  const sum=document.createElement('small'), copy=()=>{sum.innerHTML=$('summary').innerHTML};
+  copy(); new MutationObserver(copy).observe($('summary'),{childList:true,subtree:true,characterData:true});
+  head($('legend'),$('title').querySelector('h1').textContent,sum,()=>set('legend',false));
+  const poiH=$('poi').querySelector('h2'); if(poiH) poiH.style.display='none';
+  head($('poi'),'Estabelecimentos (OpenStreetMap)',null,()=>set('poi',false));
+  const narrow=()=>matchMedia('(max-width:700px)').matches;
+  function set(k,on){ B.classList.toggle('show-'+k,on); (k==='legend'?bLeg:bPoi).setAttribute('aria-pressed',on);
+    if(on&&narrow()) set(k==='legend'?'poi':'legend',false); }
+  bLeg.onclick=()=>set('legend',!B.classList.contains('show-legend'));
+  bPoi.onclick=()=>set('poi',!B.classList.contains('show-poi'));
+  bExp.onclick=()=>$('expBtn').click();
+  bFull.onclick=()=>parent.postMessage('gt-amplo',location.origin==='null'?'*':location.origin);
+  addEventListener('message',e=>{ if(!e.data||e.data.gtAmplo===undefined) return; bFull.setAttribute('aria-pressed',e.data.gtAmplo);
+    bFull.querySelector('.t').textContent=e.data.gtAmplo?'Sair do ecrã inteiro':'Ecrã inteiro'; setTimeout(()=>map.invalidateSize(),60); });
+  set('legend',false); set('poi',false);
+})();
+</script>`;
 
 // Cores fixas do original → paleta do GeoTrack. As cores com significado ficam como estão:
 // P/E/V (azul, amarelo, verde dos ecopontos), categorias de estabelecimentos, manchas de calor e linhas de zonas.
@@ -146,6 +207,7 @@ const ZONE_HEX = [
 
 function restyleZone(html, key) {
     html = replaceOnce(html, '</head>', `<style id="gt">${ZONE_CSS}</style>\n</head>`, `</head> na zona ${key}`);
+    html = replaceOnce(html, '</body>', `${ZONE_JS}\n</body>`, `</body> na zona ${key}`);
     for (const [from, to, what] of ZONE_COLOURS) html = replaceOnce(html, from, to, `${what} na zona ${key}`);
     html = replaceAll(html, 'font-family="Arial,sans-serif"', 'font-family="DM Sans,Arial,sans-serif"');
     // Só no código do mapa (depois do Leaflet), para não mexer nas bibliotecas embutidas.
@@ -163,25 +225,36 @@ function restyleZone(html, key) {
 const PAGE_CSS = `
 :root{--bg:${GT.canvas};--card:#fff;--ink:${GT.ink};--mut:${GT.muted};--line:${GT.line};--pri:${GT.green};--acc:${GT.green}}
 body{font-family:${SANS};-webkit-font-smoothing:antialiased}
-header{padding:10px 16px;gap:10px 20px;box-shadow:0 1px 0 rgba(23,37,33,.02);position:relative;z-index:1}
-header .gt-brand{display:flex;align-items:center;gap:10px;min-width:0}
-.gt-logo{width:26px;height:auto;flex:none}
-header h1{font-family:${DISPLAY};font-size:16px;font-weight:800;letter-spacing:-.01em}
-header h1 small{font-family:${SANS};font-size:12px;font-weight:400;color:var(--mut);margin-top:1px;letter-spacing:0}
-nav{gap:6px;align-items:center}
-nav .g{font-family:${DISPLAY};font-weight:800;font-size:10.5px;letter-spacing:.08em;color:${GT.greenDark};margin:0 4px 0 2px}
-nav button{font-family:${SANS};font-size:13px;font-weight:600;padding:7px 13px;border-color:var(--line);color:var(--ink);transition:background .15s,border-color .15s,color .15s}
+/* cabeçalho numa só linha, para o mapa ficar com quase todo o ecrã */
+header{padding:6px 12px;gap:6px 14px;flex-wrap:nowrap;box-shadow:0 1px 0 rgba(23,37,33,.02);position:relative;z-index:1}
+header .gt-brand{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
+.gt-logo{width:20px;height:auto;flex:none}
+header h1{font-family:${DISPLAY};font-size:14px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+header h1 small{display:none}
+nav{gap:5px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav .g{display:none}
+nav button{flex:none;font-family:${SANS};font-size:12.5px;font-weight:600;padding:5px 11px;border-color:var(--line);color:var(--ink);transition:background .15s,border-color .15s,color .15s}
+body.amplo header{display:none}
 nav button:hover{background:${GT.pale};border-color:${GT.pale};color:${GT.greenDark}}
 nav button[aria-selected=true]{background:var(--pri);border-color:var(--pri);color:#fff;box-shadow:0 2px 6px rgba(13,128,107,.25)}
 nav button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 iframe{background:#e9efec}
 @media(max-width:700px){
-  header{padding:8px 12px;gap:8px}
-  nav{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:2px;scrollbar-width:none}
-  nav::-webkit-scrollbar{display:none}
-  nav button{flex:none}
-  nav .g{display:none}
+  header{flex-wrap:wrap}
+  header h1{font-size:13px}
+  nav{width:100%}
 }
+`;
+
+// "Ecrã inteiro" (pedido pelo mapa aberto): esconde o cabeçalho e tenta o ecrã inteiro do browser.
+const PAGE_JS = `
+function gtAmplo(on){ document.body.classList.toggle('amplo',on); Object.values(frames).forEach(f=>{try{f.contentWindow.postMessage({gtAmplo:on},'*')}catch(e){}}); }
+addEventListener('message',e=>{ if(e.data!=='gt-amplo'||!Object.values(frames).some(f=>f.contentWindow===e.source)) return;
+  const on=!document.body.classList.contains('amplo');
+  if(on&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); else if(!on&&document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  gtAmplo(on); });
+document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&document.body.classList.contains('amplo')) gtAmplo(false); });
 `;
 
 let page = readFileSync(input, 'utf8');
@@ -209,6 +282,7 @@ page = replaceOnce(page,
     "const url=URL.createObjectURL(new Blob([u],{type:'text/html;charset=utf-8'}));",
     "const fonts=document.getElementById('gt-fonts').textContent, doc=new TextDecoder().decode(u).replace('/*__GT_FONTS__*/',()=>fonts);\n  const url=URL.createObjectURL(new Blob([doc],{type:'text/html;charset=utf-8'}));",
     'criação do iframe da zona');
+page = replaceOnce(page, '</script></body></html>', `${PAGE_JS}</script></body></html>`, 'fim do código da página');
 
 const target = join(here, 'index.html');
 writeFileSync(target, page);

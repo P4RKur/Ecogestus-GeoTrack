@@ -18,7 +18,10 @@ ficheiro. **[Você]** = ação sua; **[Claude]** = trabalho no código; **[Autor
 
 - `backend/resources/gesamb-mapas/estilo-geotrack.mjs` — lê o HTML do autor e muda **só o aspeto**: letra
   (DM Sans e Manrope, embutidas), cores, painéis, legenda, filtros, botões, janelas, controlos do mapa e cor dos
-  marcadores. Dados, pontos, filtros e exportações ficam exatamente como no original. Se o autor mudar a estrutura
+  marcadores. Dados, pontos, filtros e exportações ficam exatamente como no original.
+  Arrumação "mapa amplo" (pedida pela chefia): cabeçalho numa só linha; "Legenda e filtros" e "Estabelecimentos"
+  abrem e fecham por botões em cima do mapa (fechados ao abrir); o resumo da zona fica no topo da legenda;
+  "Exportar" e "Ecrã inteiro" (esconde também o cabeçalho; Esc volta) à direita; zoom em baixo, à direita. Se o autor mudar a estrutura
   do ficheiro, o script para com um erro em vez de gerar um mapa partido.
 - `backend/resources/gesamb-mapas/index.html` — o resultado, servido pela rota (fora da pasta pública).
 - Rota `GET /gesamb-mapas` em `backend/routes/web.php`: sem login, `noindex`, `no-cache` (a GESAMB vê sempre a

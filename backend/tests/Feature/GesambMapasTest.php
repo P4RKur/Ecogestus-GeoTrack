@@ -24,5 +24,6 @@ class GesambMapasTest extends TestCase
         $this->assertStringContainsString('<meta name="robots" content="noindex,nofollow">', $html);
         $this->assertStringContainsString('id="gt-fonts"', $html);
         $this->assertStringContainsString('Zona de intervenção', $html);
+        $this->assertStringContainsString("addEventListener('message'", $html); // ecrã inteiro (mapa amplo)
     }
 }
