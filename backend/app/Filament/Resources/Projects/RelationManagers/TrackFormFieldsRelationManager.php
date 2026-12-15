@@ -6,9 +6,9 @@ use App\Enums\FormKind;
 use Filament\Tables\Table;
 
 /**
- * Perguntas do formulário do percurso (opcional): a app mostra-as ao carregar em "Iniciar percurso"
- * e só começa a gravar depois de respondidas as obrigatórias. Mesmo editor e mesmas regras do
- * formulário do registo; sem perguntas, o percurso começa logo.
+ * Perguntas do formulário do percurso (opcional): a app mostra-as ao carregar em "Finalizar" o percurso
+ * e só o termina depois de respondidas as obrigatórias (até lá continua a gravar). Mesmo editor e mesmas regras do
+ * formulário do registo; sem perguntas, finaliza logo.
  */
 class TrackFormFieldsRelationManager extends FormFieldsRelationManager
 {
@@ -26,6 +26,6 @@ class TrackFormFieldsRelationManager extends FormFieldsRelationManager
             ->emptyStateHeading('Sem formulário do percurso')
             ->emptyStateDescription($this->isReadOnly()
                 ? 'Os percursos deste projeto começam sem perguntas.'
-                : 'Opcional. Se acrescentar perguntas, a app pede-as ao carregar em "Iniciar percurso" (ex.: matrícula da viatura, circuito).');
+                : 'Opcional. Se acrescentar perguntas, a app pede-as ao finalizar o percurso (ex.: matrícula da viatura, circuito).');
     }
 }

@@ -3,7 +3,7 @@
 namespace App\Services\Forms\Templates;
 
 /**
- * Formulário do percurso "Circuito de recolha": preenchido na app ao carregar em "Iniciar percurso".
+ * Formulário do percurso "Circuito de recolha": preenchido na app ao finalizar o percurso.
  * Ponto de partida; o administrador acrescenta ou retira perguntas no separador "Formulário do percurso".
  */
 class CircuitoTemplate

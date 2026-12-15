@@ -34,7 +34,7 @@
                                     <strong>{{ $e->label }}</strong>
                                     <small>
                                         {{ $e->created_at->timezone($tz)->format('d/m/Y H:i') }} · {{ $e->user?->name ?? '—' }}
-                                        @if ($e->records !== null) · {{ number_format($e->records, 0, ',', '.') }} registos @endif
+                                        @if ($e->records !== null) · {{ number_format($e->records, 0, ',', '.') }} {{ $e->countUnit() }} @endif
                                         @if ($e->status === \App\Models\DataExport::READY && $e->expires_at)
                                             · até {{ $e->expires_at->timezone($tz)->format('d/m') }}
                                         @endif

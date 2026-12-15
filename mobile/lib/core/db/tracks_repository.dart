@@ -104,11 +104,23 @@ class TracksRepository {
         ..orderBy([(p) => OrderingTerm.asc(p.recordedAt)]))
       .get();
 
-  Future<void> finish(String uuid, TrackStats stats, {DateTime? endedAt}) =>
+  /// Fecha o percurso; [formData] são as respostas às perguntas do percurso, feitas ao finalizar
+  /// (sem respostas, ficam as que já houver — percursos iniciados na versão anterior da app).
+  Future<void> finish(
+    String uuid,
+    TrackStats stats, {
+    DateTime? endedAt,
+    int? formVersion,
+    String? formVersionUuid,
+    Map<String, dynamic>? formData,
+  }) =>
       (_db.update(_db.tracks)..where((t) => t.uuid.equals(uuid))).write(_stats(stats).copyWith(
         status: const Value(TrackStatus.finished),
         endedAt: Value(endedAt ?? DateTime.now()),
         syncState: const Value(SyncState.pending),
+        formVersion: formData == null ? const Value.absent() : Value(formVersion),
+        formVersionUuid: formData == null ? const Value.absent() : Value(formVersionUuid),
+        formDataJson: formData == null ? const Value.absent() : Value(jsonEncode(formData)),
       ));
 
   /// Estatísticas autoritativas devolvidas pelo servidor.

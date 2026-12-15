@@ -2,3 +2,10 @@
 Thumbs.db
 .idea/
 .vscode/
+
+# Cópias de segurança da produção (dados reais): nunca no git
+*.dump
+backend/database/backblaze/
+
+# Compilações locais da app
+mobile/android/build/

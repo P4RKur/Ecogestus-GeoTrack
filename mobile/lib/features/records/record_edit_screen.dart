@@ -38,9 +38,20 @@ class _RecordEditScreenState extends ConsumerState<RecordEditScreen> {
       final errors = v.validate(schema, data, requireComplete: complete);
       if (errors.isNotEmpty) return setState(() => _errors = errors);
       setState(() => _saving = true);
-      await ref
-          .read(recordsRepositoryProvider)
-          .updateForm(widget.recordUuid, v.normalize(schema, data), complete: complete);
+      try {
+        await ref
+            .read(recordsRepositoryProvider)
+            .updateForm(widget.recordUuid, v.normalize(schema, data), complete: complete);
+      } catch (_) {
+        // ex.: telemóvel sem espaço. As respostas continuam no ecrã para tentar de novo.
+        if (!context.mounted) return;
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Não foi possível guardar as alterações. Verifique o espaço livre no telemóvel e tente de novo.'),
+          duration: Duration(seconds: 6),
+        ));
+        return;
+      }
       ref.read(syncProvider.notifier).syncNow();
       if (context.mounted) context.pop();
     }
@@ -79,16 +90,19 @@ class _RecordEditScreenState extends ConsumerState<RecordEditScreen> {
           child: Row(
             children: [
               if (record.status == 'draft') ...[
+                // como no ecrã de novo registo: 2:3 e margens curtas para "Rascunho" não se partir
                 Expanded(
+                  flex: 2,
                   child: OutlinedButton(
                     onPressed: _saving ? null : () => save(complete: false),
-                    child: const Text('Rascunho'),
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+                    child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Rascunho', maxLines: 1, softWrap: false)),
                   ),
                 ),
                 const SizedBox(width: 12),
               ],
               Expanded(
-                flex: 2,
+                flex: 3,
                 child: FilledButton.icon(
                   onPressed: _saving ? null : () => save(complete: true),
                   icon: const Icon(Icons.check),

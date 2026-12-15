@@ -18,6 +18,9 @@ Um `401` durante a sincronização **não** deve apagar dados locais: pedir novo
 
 Ordem obrigatória: **push registos → upload fotos → pull**.
 
+Limites por utilizador: 120 pedidos/min em `/sync/pull`, `/sync/push` e `/tracks`; 300/min em `/photos/*`.
+Acima disso a resposta é **429**: a app não perde nada e volta a tentar na sincronização seguinte.
+
 ### POST `/sync/push`
 
 Até 50 registos por pedido. Cada item é independente (um erro não afeta os outros) e idempotente por `uuid`.
@@ -110,7 +113,8 @@ Alterações na equipa: quem é removido de um projeto ou passa a Consulta conti
 
 ### GET `/photos/{uuid}/url?thumb=1`
 
-URL temporário (30 min) para ver uma fotografia de outro técnico do mesmo projeto.
+URL temporário (30 min) para ver uma fotografia de outro técnico do mesmo projeto. Mesma regra do `/sync/pull`:
+com "técnicos veem os registos de toda a equipa" desligado, técnicos e leitores só recebem as dos seus registos (403).
 
 ## Percursos
 

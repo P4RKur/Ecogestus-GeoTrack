@@ -70,6 +70,11 @@ class ProjectForm
                     TextInput::make('settings.max_photos')
                         ->label('Máx. fotografias por registo')->numeric()->minValue(1)->maxValue(30)->default(10),
                 ]),
+                TextInput::make('settings.duplicate_radius_m')
+                    ->label('Aviso de registo duplicado até (m)')
+                    ->helperText('Ao guardar, a app avisa se já houver outro registo do projeto a esta distância, e o par aparece '
+                        .'em Possíveis duplicados. 0 desliga (ex: vários contentores registados no mesmo ponto).')
+                    ->numeric()->integer()->minValue(0)->maxValue(100)->default(10),
                 Toggle::make('settings.technicians_see_all_records')
                     ->label('Técnicos veem os registos de toda a equipa (no mapa e na lista)')
                     ->default(true),

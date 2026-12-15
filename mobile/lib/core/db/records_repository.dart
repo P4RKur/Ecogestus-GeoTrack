@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../location/gps_service.dart';
 import '../media/photo_storage.dart';
@@ -15,6 +17,16 @@ class DraftPhoto {
   final GpsFix? fix;
 }
 
+
+/// Registo já existente perto do ponto de um registo novo (aviso de possível duplicado).
+class NearbyRecord {
+  const NearbyRecord(this.record, this.distance);
+
+  final Record record;
+
+  /// Metros.
+  final double distance;
+}
 /// Escritas locais de registos. Nada aqui toca na rede.
 class RecordsRepository {
   RecordsRepository(this._db);
@@ -104,4 +116,36 @@ class RecordsRepository {
   Future<FormVersion?> formVersion(String projectUuid, int version) => (_db.select(_db.formVersions)
         ..where((f) => f.projectUuid.equals(projectUuid) & f.form.equals('record') & f.version.equals(version)))
       .getSingleOrNull();
+
+  /// O registo do projeto mais próximo de (latitude, longitude), se estiver a menos de [radiusM] metros
+  /// (settings.duplicate_radius_m do projeto; 0 = aviso desligado). Procura nos registos que o telemóvel tem
+  /// (os do técnico e, se o projeto o permitir, os da equipa), sem rede. Ignora os apagados e [excludeUuid].
+  Future<NearbyRecord?> nearestWithin({
+    required String projectUuid,
+    required double latitude,
+    required double longitude,
+    required double radiusM,
+    String? excludeUuid,
+  }) async {
+    if (radiusM <= 0) return null;
+    // pré-filtro por um quadrado à volta do ponto (1° de latitude ≈ 111 km); a distância exata vem depois
+    final dLat = radiusM / 111320;
+    final dLng = radiusM / (111320 * math.max(math.cos(latitude * math.pi / 180), 0.01));
+    final candidates = await (_db.select(_db.records)
+          ..where((r) =>
+              r.projectUuid.equals(projectUuid) &
+              r.deleted.equals(false) &
+              r.latitude.isBetweenValues(latitude - dLat, latitude + dLat) &
+              r.longitude.isBetweenValues(longitude - dLng, longitude + dLng) &
+              (excludeUuid == null ? const Constant(true) : r.uuid.equals(excludeUuid).not())))
+        .get();
+
+    NearbyRecord? best;
+    final here = LatLng(latitude, longitude);
+    for (final r in candidates) {
+      final d = const Distance().as(LengthUnit.Meter, here, LatLng(r.latitude!, r.longitude!));
+      if (d <= radiusM && (best == null || d < best.distance)) best = NearbyRecord(r, d);
+    }
+    return best;
+  }
 }

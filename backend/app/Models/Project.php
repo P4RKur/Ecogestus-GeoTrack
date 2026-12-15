@@ -22,7 +22,16 @@ class Project extends Model
         'gps_good_accuracy_m' => 10,
         'gps_max_accuracy_m' => 25,
         'max_photos' => 10,
+        // Aviso de registo duplicado: outro registo do projeto a menos de X metros (0 = desligado).
+        // 10 m ≈ precisão do GPS em 95% dos registos de produção (análise de dez. 2026).
+        'duplicate_radius_m' => 10,
     ];
+
+    /** Distância (m) do aviso de duplicados; 0 = desligado. */
+    public function duplicateRadius(): int
+    {
+        return max(0, (int) (($this->settings ?? [])['duplicate_radius_m'] ?? self::DEFAULT_SETTINGS['duplicate_radius_m']));
+    }
 
     protected $attributes = [
         'status' => 'draft',

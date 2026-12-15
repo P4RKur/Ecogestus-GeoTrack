@@ -74,5 +74,11 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by(strtolower((string) $request->input('email')).'|'.$request->ip()),
             Limit::perHour(30)->by('email:'.strtolower((string) $request->input('email'))),
         ]);
+
+        // Sincronização da app, por utilizador. Folgado para o uso real (um telemóvel com centenas de registos
+        // por enviar faz poucas dezenas de pedidos por minuto); trava só abusos ou uma app em ciclo.
+        // Com 429 a app guarda tudo e tenta de novo na sincronização seguinte.
+        RateLimiter::for('sync', fn (Request $request) => Limit::perMinute(120)->by('sync:'.($request->user()?->id ?: $request->ip())));
+        RateLimiter::for('photos', fn (Request $request) => Limit::perMinute(300)->by('photos:'.($request->user()?->id ?: $request->ip())));
     }
 }

@@ -74,7 +74,7 @@ class CreateProject extends CreateRecord
                         ->searchable()
                         ->required(fn (Get $get) => $get('track_form_source') === 'copy')
                         ->visible(fn (Get $get) => $get('track_form_source') === 'copy'),
-                    Text::make('Na app, o técnico responde a estas perguntas ao carregar em "Iniciar percurso", antes de começar a gravar. '
+                    Text::make('Na app, o técnico responde a estas perguntas ao carregar em "Finalizar" o percurso; até responder às obrigatórias, o percurso continua a gravar. '
                         .'Pode criar ou alterar o formulário do percurso mais tarde, no separador "Formulário do percurso" do projeto.'),
                 ]),
 

@@ -251,6 +251,29 @@ ficheiro descarregado e na app.
 - App (base de dados v5): mostra o código sobre cada foto e no título da foto ampliada; antes de o servidor
   confirmar, "Foto N · por sincronizar".
 
+## Depois da fase 5 — ZIP das fotografias, duplicados e revisão final (15 dez 2026)
+
+Migração só aditiva (`duplicate_dismissals`); nenhum dado existente é alterado.
+
+- **ZIP das fotografias** (Galeria, só administradores): de um projeto ou de todos, todas na mesma pasta com o
+  código (`SV-2026-000040-1.jpg`) e a folha `fotografias.csv` (registo, projeto, técnico, data, coordenadas).
+  Preparado na fila como as outras exportações (7 dias). A fila passou a `retry_after` de 3700 s e o trabalho a
+  1 h de limite, para um ZIP grande não ser repetido a meio.
+- **Possíveis duplicados**: `settings.duplicate_radius_m` por projeto (10 m por omissão; 0 desliga). 10 m ≈
+  precisão do GPS em 95% dos registos de produção. A app avisa ao guardar um registo novo ("Guardar na mesma" /
+  "Voltar"; nunca impede). Página do painel *Possíveis duplicados* com os pares e "Não é duplicado" (auditado).
+  Nada é apagado nem juntado automaticamente. Em projetos com vários contentores por ponto (Vendas Novas) pôr 0.
+- **Revisão final**:
+  - limites por utilizador: 120/min em `/sync/pull`, `/sync/push` e `/tracks`; 300/min nas fotografias (429 →
+    a app tenta na sincronização seguinte);
+  - o URL de uma foto segue a regra do `/sync/pull`: com "técnicos veem tudo" desligado, técnicos e leitores só
+    veem as fotos dos seus registos;
+  - Equipa: ninguém altera o perfil nem desativa a própria conta, nem a do último administrador ativo;
+  - `deploy/teste-alojamento.php` (token fixo) apagado do repositório; se ainda estiver no alojamento antigo,
+    apagá-lo lá e rodar o token;
+  - app: erro ao guardar um registo (novo ou editado) mostra uma mensagem e deixa tentar de novo.
+- **Por decidir**: cópia das fotografias fora do servidor; fornecedor de mapas com chave e mapas offline na app.
+
 ## 5. Plano proposto (por fases, cada uma entregável sozinha)
 
 1. **Correções críticas sem mudança visual**: migração Drift, lost update do painel, tokens, trustProxies, injeção em exportações, 500s do push/fotos, release da app (URL/assinatura/backup).

@@ -126,20 +126,33 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       return;
     }
 
+    if (!await _confirmNotDuplicate()) return;
+
     setState(() => _saving = true);
     final session = ref.read(authProvider).value!;
-    await ref.read(recordsRepositoryProvider).createRecord(
-          uuid: _recordUuid,
-          project: _project!,
-          formVersion: _form!.version,
-          userUuid: session.user.uuid,
-          userName: session.user.name,
-          userInitials: session.user.initials,
-          fix: _fix,
-          formData: validator.normalize(schema, _data),
-          complete: complete,
-          photos: _photos,
-        );
+    try {
+      await ref.read(recordsRepositoryProvider).createRecord(
+            uuid: _recordUuid,
+            project: _project!,
+            formVersion: _form!.version,
+            userUuid: session.user.uuid,
+            userName: session.user.name,
+            userInitials: session.user.initials,
+            fix: _fix,
+            formData: validator.normalize(schema, _data),
+            complete: complete,
+            photos: _photos,
+          );
+    } catch (_) {
+      // ex.: telemóvel sem espaço. Nada se perde: as fotos e as respostas ficam no ecrã para tentar de novo.
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Não foi possível guardar o registo. Verifique o espaço livre no telemóvel e tente de novo.'),
+        duration: Duration(seconds: 6),
+      ));
+      return;
+    }
 
     // Envia assim que houver rede; se não houver, fica na fila.
     ref.read(syncProvider.notifier).syncNow();
@@ -157,6 +170,44 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
         behavior: SnackBarBehavior.floating,
       ));
     router.pop();
+  }
+
+  /// Aviso de possível duplicado: já há um registo do projeto a menos de settings.duplicate_radius_m (10 m por
+  /// omissão; 0 = desligado). Nunca impede: o técnico confirma que é outro ponto, ou volta atrás.
+  Future<bool> _confirmNotDuplicate() async {
+    final fix = _fix;
+    final radius = (_settings['duplicate_radius_m'] as num?)?.toDouble() ?? 10;
+    if (fix == null || radius <= 0) return true;
+
+    final near = await ref.read(recordsRepositoryProvider).nearestWithin(
+          projectUuid: widget.projectUuid,
+          latitude: fix.latitude,
+          longitude: fix.longitude,
+          radiusM: radius,
+          excludeUuid: _recordUuid,
+        );
+    if (near == null || !mounted) return true;
+
+    final r = near.record;
+    final code = r.code ?? r.localCode ?? 'sem código';
+    final when = r.clientCreatedAt.toLocal();
+    final date = '${when.day.toString().padLeft(2, '0')}/${when.month.toString().padLeft(2, '0')}/${when.year}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.copy_all_outlined),
+        title: const Text('Este ponto já pode estar registado'),
+        content: Text(
+          'O registo $code (${r.userName}, $date) está a ${near.distance.round()} m daqui.\n\n'
+          'Se é outro ponto, pode guardar na mesma.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Voltar')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Guardar na mesma')),
+        ],
+      ),
+    );
+    return ok == true;
   }
 
   Future<bool> _confirmDiscard() async {
@@ -679,12 +730,19 @@ class _FormStep extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Row(children: [
+            // 2:3 e margens curtas: com 1:2 e as margens do tema (24) a palavra "Rascunho" partia-se.
+            // FittedBox: com letra grande nas definições do telemóvel encolhe em vez de cortar.
             Expanded(
-              child: OutlinedButton(onPressed: saving ? null : onSaveDraft, child: const Text('Rascunho')),
+              flex: 2,
+              child: OutlinedButton(
+                onPressed: saving ? null : onSaveDraft,
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+                child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Rascunho', maxLines: 1, softWrap: false)),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              flex: 2,
+              flex: 3,
               child: FilledButton.icon(
                 onPressed: saving ? null : onSave,
                 icon: const Icon(Icons.check),

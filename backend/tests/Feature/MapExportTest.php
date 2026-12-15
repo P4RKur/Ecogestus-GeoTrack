@@ -229,6 +229,42 @@ class MapExportTest extends TestCase
         $this->assertStringContainsString('-20261003-a-20261004-', $file['name']);
     }
 
+    public function test_map_starts_with_project_cards_covering_the_busiest_zone(): void
+    {
+        // um registo longe (Praia, ~250 km): fica fora da zona mais concentrada do Mindelo
+        Record::where('user_id', $this->ana->id)->update(['latitude' => 14.9330, 'longitude' => -23.5133]);
+        $empty = $this->saoVicente([], ['name' => 'Projeto sem registos']);
+        $empty->update(['status' => 'active']);
+        $draft = $this->saoVicente([], ['name' => 'Projeto em rascunho']);
+        $draft->update(['status' => 'draft']);
+        $this->actingAs($this->admin());
+
+        $page = Livewire::test(ProjectMap::class)
+            ->assertOk()
+            ->assertSet('project', null)
+            ->assertDontSee('Mostrar percursos') // ainda sem mapa: primeiro os cartões
+            ->assertSee('Projeto sem registos')->assertSee('Ainda sem registos com localização')
+            ->assertSeeHtml('images/geotrack-mark.svg')
+            ->assertDontSee('Projeto em rascunho');
+        $this->assertFalse($page->instance()->getAction('exportMap')?->isVisible() ?? false);
+
+        $cards = collect($page->instance()->projectCards())->keyBy('name');
+        $sv = $cards[$this->sv->name];
+        $this->assertSame(3, $sv['records']);
+        $this->assertCount(2, $sv['cover']['points'], 'Só os pontos da zona com mais registos (Mindelo).');
+        $this->assertNull($cards['Projeto sem registos']['cover']);
+
+        // abrir um cartão mostra o mapa do projeto; voltar limpa os filtros
+        $page->call('openProject', $this->sv->uuid)
+            ->assertSet('project', $this->sv->uuid)
+            ->assertSee('Mostrar percursos')
+            ->set('technician', $this->carlos->uuid)
+            ->call('backToProjects')
+            ->assertSet('project', null)
+            ->assertSet('technician', null)
+            ->assertSee('Projeto sem registos');
+    }
+
     public function test_panel_map_shows_tracks_and_downloads(): void
     {
         $this->actingAs($this->admin());

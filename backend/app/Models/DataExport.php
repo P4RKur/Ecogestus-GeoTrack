@@ -44,6 +44,20 @@ class DataExport extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Formato do ZIP com as fotografias (PhotosExporter); os outros são de registos (RecordsExporter). */
+    public const PHOTOS = 'zip';
+
+    public function isPhotos(): bool
+    {
+        return $this->format === self::PHOTOS;
+    }
+
+    /** "fotografias" ou "registos", para o número que acompanha a exportação. */
+    public function countUnit(): string
+    {
+        return $this->isPhotos() ? 'fotografias' : 'registos';
+    }
+
     public function isPending(): bool
     {
         return in_array($this->status, [self::QUEUED, self::RUNNING], true);

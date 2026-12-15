@@ -103,7 +103,7 @@ class ViewProject extends ViewRecord
                 ->color('warning')
                 ->visible(fn () => $m->canPublish($this->record, $user, FormKind::Track))
                 ->modalHeading('Publicar o formulário do percurso')
-                ->modalDescription('Os telemóveis recebem-no na próxima sincronização e passam a pedi-lo ao carregar em "Iniciar percurso". '
+                ->modalDescription('Os telemóveis recebem-no na próxima sincronização e passam a pedi-lo ao finalizar cada percurso. '
                     .'Os percursos já feitos não mudam.')
                 ->schema([
                     Textarea::make('reason')->label('Motivo')->required()->rows(3)

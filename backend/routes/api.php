@@ -16,12 +16,12 @@ Route::prefix('v1')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
         Route::post('auth/password', [AuthController::class, 'changePassword']);
 
-        Route::post('sync/pull', [SyncController::class, 'pull']);
-        Route::post('sync/push', [SyncController::class, 'push']);
+        Route::post('sync/pull', [SyncController::class, 'pull'])->middleware('throttle:sync');
+        Route::post('sync/push', [SyncController::class, 'push'])->middleware('throttle:sync');
 
-        Route::post('photos/{uuid}/file', [PhotoController::class, 'upload']);
-        Route::get('photos/{uuid}/url', [PhotoController::class, 'url']);
+        Route::post('photos/{uuid}/file', [PhotoController::class, 'upload'])->middleware('throttle:photos');
+        Route::get('photos/{uuid}/url', [PhotoController::class, 'url'])->middleware('throttle:photos');
 
-        Route::post('tracks', [TrackController::class, 'store']);
+        Route::post('tracks', [TrackController::class, 'store'])->middleware('throttle:sync');
     });
 });

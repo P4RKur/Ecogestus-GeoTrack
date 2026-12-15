@@ -4,11 +4,15 @@ namespace App\Filament\Pages;
 
 use App\Enums\ProjectStatus;
 use App\Filament\Resources\Records\RecordResource;
+use App\Jobs\RunDataExport;
+use App\Models\DataExport;
 use App\Models\Photo;
 use App\Models\Project;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -166,9 +170,72 @@ class Gallery extends Page
         })->values()->all();
     }
 
-    public function getProjectOptions(): array
+    /**
+     * ZIP com as fotografias do projeto aberto ou, na lista de projetos, de todos (só administradores).
+     * Gerado na fila de exportações: aviso no sino e em Exportações quando estiver pronto.
+     */
+    protected function getHeaderActions(): array
     {
-        return Project::query()->orderByRaw('archived_at is not null')->orderBy('name')->pluck('name', 'uuid')->all();
+        $zip = fn (string $name, bool $all) => Action::make($name)
+            ->icon('heroicon-o-arrow-down-tray')
+            ->color('gray')
+            ->visible(fn () => auth()->user()?->isAdmin() && ($all ? $this->project === '' : $this->currentProject() !== null))
+            ->requiresConfirmation()
+            ->modalIcon('heroicon-o-photo')
+            ->modalSubmitActionLabel('Preparar ZIP')
+            ->action(fn () => $this->queuePhotosZip($all));
+
+        return [
+            $zip('downloadProjectPhotos', all: false)
+                ->label('Descarregar fotografias')
+                ->modalHeading(fn () => 'Fotografias de '.$this->currentProject()?->name)
+                ->modalDescription(fn () => $this->zipDescription($this->zipCount($this->currentProject()))),
+            $zip('downloadAllPhotos', all: true)
+                ->label('Descarregar todas as fotografias')
+                ->modalHeading('Fotografias de todos os projetos')
+                ->modalDescription(fn () => $this->zipDescription($this->zipCount(null))),
+        ];
+    }
+
+    /** Fotografias que vão no ZIP (as mesmas da Galeria, sem filtros). */
+    private function zipCount(?Project $project): int
+    {
+        return Photo::query()
+            ->join('records', 'records.id', '=', 'photos.record_id')
+            ->whereNull('records.deleted_at')
+            ->whereNotNull('photos.uploaded_at')
+            ->when($project, fn ($q) => $q->where('photos.project_id', $project->id))
+            ->count();
+    }
+
+    private function zipDescription(int $photos): string
+    {
+        return number_format($photos, 0, ',', '.').' fotografias num ZIP, todas na mesma pasta com o nome do código '
+            .'(ex: SV-2026-000040-1.jpg), e a folha fotografias.csv com o registo, o projeto, o técnico, a data e as '
+            .'coordenadas de cada uma. Os filtros da Galeria não se aplicam. Avisamos no sino quando estiver pronto.';
+    }
+
+    private function queuePhotosZip(bool $all): void
+    {
+        $projects = $all ? Project::query()->orderBy('name')->get() : collect([$this->currentProject()])->filter();
+        if ($projects->isEmpty()) {
+            return;
+        }
+
+        $export = DataExport::create([
+            'user_id' => auth()->id(),
+            'format' => DataExport::PHOTOS,
+            'label' => 'Fotografias · '.($all ? 'todos os projetos' : $projects->first()->name),
+            'params' => ['project_ids' => $projects->pluck('id')->all(), 'all_projects' => $all],
+        ]);
+
+        RunDataExport::dispatch($export);
+
+        Notification::make()->success()
+            ->title('ZIP das fotografias adicionado à fila')
+            ->body('Avisamos no sino quando estiver pronto. Pode continuar a trabalhar.')
+            ->actions([Action::make('open')->label('Ver exportações')->url(route('filament.admin.pages.exportacoes'))])
+            ->send();
     }
 
     /** Técnicos com fotografias (no projeto escolhido, se houver). */

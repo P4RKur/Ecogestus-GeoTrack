@@ -103,7 +103,8 @@ Qualquer tipo novo tem de ser suportado **em simultâneo** no validador do servi
 ## 5. Formulário do percurso (opcional)
 
 Além do formulário do registo, um projeto pode ter um **formulário do percurso**: perguntas que a app faz ao
-carregar em "Iniciar percurso" (ex.: matrícula da viatura, circuito, equipa). Sem perguntas, o percurso começa logo.
+finalizar o percurso (ex.: matrícula da viatura, circuito, equipa); até estarem respondidas as obrigatórias,
+o percurso continua a gravar. Sem perguntas, finaliza logo.
 
 - Cria-se no assistente "Novo projeto" (sem formulário, modelo "Circuito de recolha" ou cópia de outro projeto) ou
   depois, no separador **Formulário do percurso** do projeto. Mesmo editor e mesmos tipos de pergunta.

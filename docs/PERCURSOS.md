@@ -72,7 +72,8 @@ Durante um percurso, a app tem dois botões, cada um com o seu "Terminar":
 ## Formulário do percurso
 
 Opcional, por projeto ([FORMULARIOS.md §5](FORMULARIOS.md)). Se existir, a app mostra-o ao carregar em
-"Iniciar percurso" e só começa a gravar depois de respondidas as obrigatórias (valores por omissão como nos
+"Finalizar" e só termina o percurso depois de respondidas as obrigatórias; ao voltar atrás, continua a gravar
+(valores por omissão como nos
 registos). As respostas vão com o percurso (`form_version`, `form_data`) e aparecem na página do percurso no painel.
 Um percurso nunca é recusado por causa do formulário: se as respostas não validarem, são guardadas tal como vieram.
 

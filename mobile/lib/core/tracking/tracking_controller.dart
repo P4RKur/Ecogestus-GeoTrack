@@ -114,15 +114,9 @@ abstract class TrackingController extends Notifier<TrackingState> {
     if (open?.type != TrackEventInput.pause) _listen(); // em pausa o GPS fica desligado
   }
 
-  /// Inicia um percurso no projeto, com as respostas ao formulário do percurso (se o projeto o tiver).
+  /// Inicia um percurso no projeto (as perguntas do percurso, se houver, fazem-se ao finalizar).
   /// Devolve a mensagem de erro, ou null se começou.
-  Future<String?> start({
-    required String projectUuid,
-    required String userUuid,
-    int? formVersion,
-    String? formVersionUuid,
-    Map<String, dynamic>? formData,
-  }) async {
+  Future<String?> start({required String projectUuid, required String userUuid}) async {
     if (state.isRecording || await _repo.active() != null) {
       return 'Já tem um percurso em curso. Finalize-o antes de iniciar outro.';
     }
@@ -142,9 +136,6 @@ abstract class TrackingController extends Notifier<TrackingState> {
       uuid: uuid,
       projectUuid: projectUuid,
       userUuid: userUuid,
-      formVersion: formVersion,
-      formVersionUuid: formVersionUuid,
-      formData: formData,
     );
     _samples.clear();
     _events = [];
@@ -246,8 +237,8 @@ abstract class TrackingController extends Notifier<TrackingState> {
   }
 
   /// Finaliza o percurso: fecha uma pausa/descarga a decorrer, calcula as estatísticas finais,
-  /// marca para envio e liberta o GPS.
-  Future<void> finish() async {
+  /// marca para envio e liberta o GPS. [formData]: respostas às perguntas do percurso, já validadas.
+  Future<void> finish({int? formVersion, String? formVersionUuid, Map<String, dynamic>? formData}) async {
     final track = state.track;
     if (track == null) return;
     state = state.copyWith(busy: true);
@@ -268,7 +259,14 @@ abstract class TrackingController extends Notifier<TrackingState> {
       points.map(TracksRepository.sampleOf).toList(),
       [for (final e in events) TracksRepository.eventInputOf(e, now: endedAt)],
     );
-    await _repo.finish(track.uuid, stats, endedAt: endedAt);
+    await _repo.finish(
+      track.uuid,
+      stats,
+      endedAt: endedAt,
+      formVersion: formVersion,
+      formVersionUuid: formVersionUuid,
+      formData: formData,
+    );
 
     _samples.clear();
     _events = [];

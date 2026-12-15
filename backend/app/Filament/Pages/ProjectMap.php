@@ -69,10 +69,86 @@ class ProjectMap extends Page
 
     public const MAX_TRACK_POINTS = 400;
 
-    public function mount(): void
+    /** Capa dos cartões: quadrícula de ~1 km (graus) onde se procura a zona com mais registos. */
+    public const CELL_DEG = 0.01;
+
+    /** Máximo de pontos desenhados na capa de cada cartão. */
+    public const COVER_POINTS = 300;
+
+    /** Sem projeto escolhido mostram-se os cartões dos projetos; ao escolher um, o mapa desse projeto. */
+    public function openProject(string $uuid): void
     {
-        $this->project ??= Project::query()->notArchived()->where('status', 'active')->orderBy('name')->value('uuid')
-            ?? Project::query()->orderByDesc('created_at')->value('uuid');
+        $this->reset('technician', 'from', 'to', 'showTracks');
+        $this->project = $uuid;
+    }
+
+    /** Volta aos cartões dos projetos. */
+    public function backToProjects(): void
+    {
+        $this->reset('project', 'technician', 'from', 'to', 'showTracks');
+    }
+
+    /**
+     * Cartões: todos os projetos menos os rascunhos (ativos primeiro, arquivados no fim), como na Galeria.
+     * A capa é um mapa da zona com mais registos (a quadrícula de ~1 km mais cheia e as vizinhas);
+     * sem registos com localização, a capa é a marca da plataforma.
+     *
+     * @return list<array{uuid: string, name: string, status: string, color: string, records: int, last: ?string, cover: ?array{points: list<array{0: float, 1: float}>}}>
+     */
+    public function projectCards(): array
+    {
+        $projects = Project::query()
+            ->where('status', '!=', \App\Enums\ProjectStatus::Draft->value)
+            ->orderByRaw('archived_at is not null')
+            ->orderByRaw("case status when 'active' then 0 when 'paused' then 1 else 2 end")
+            ->orderBy('name')
+            ->get();
+
+        $located = fn () => Record::query()
+            ->whereIn('project_id', $projects->modelKeys())
+            ->whereNotNull('latitude')->whereNotNull('longitude');
+
+        $totals = $located()
+            ->groupBy('project_id')
+            ->selectRaw('project_id, count(*) as records, max(client_created_at) as last')
+            ->toBase()->get()->keyBy('project_id');
+
+        // a quadrícula mais cheia de cada projeto (empate: a de registos mais recentes)
+        $cell = self::CELL_DEG;
+        $densest = $located()
+            ->selectRaw("project_id, floor(latitude / {$cell}) as gx, floor(longitude / {$cell}) as gy, count(*) as n, max(client_created_at) as last")
+            ->groupByRaw("project_id, floor(latitude / {$cell}), floor(longitude / {$cell})")
+            ->toBase()->get()
+            ->sortByDesc(fn ($c) => [$c->n, $c->last])
+            ->unique('project_id')
+            ->keyBy('project_id');
+
+        $tz = config('geotrack.display_timezone');
+
+        return $projects->map(function (Project $p) use ($totals, $densest, $located, $cell, $tz) {
+            $total = $totals->get($p->id);
+            $zone = $densest->get($p->id);
+
+            $cover = $zone ? ['points' => $located()
+                ->where('project_id', $p->id)
+                ->whereBetween('latitude', [($zone->gx - 1) * $cell, ($zone->gx + 2) * $cell])
+                ->whereBetween('longitude', [($zone->gy - 1) * $cell, ($zone->gy + 2) * $cell])
+                ->latest('client_created_at')
+                ->limit(self::COVER_POINTS)
+                ->get(['latitude', 'longitude'])
+                ->map(fn (Record $r) => [round($r->latitude, 6), round($r->longitude, 6)])
+                ->all()] : null;
+
+            return [
+                'uuid' => $p->uuid,
+                'name' => $p->name,
+                'status' => $p->isArchived() ? 'Arquivado' : $p->status->label(),
+                'color' => $p->isArchived() ? 'gray' : $p->status->color(),
+                'records' => (int) ($total->records ?? 0),
+                'last' => $total?->last ? \Illuminate\Support\Carbon::parse($total->last)->timezone($tz)->format('d/m/Y') : null,
+                'cover' => $cover,
+            ];
+        })->values()->all();
     }
 
     public function updated(): void
@@ -114,7 +190,7 @@ class ProjectMap extends Page
             Action::make('exportMap')
                 ->label('Exportar mapa')
                 ->icon('heroicon-o-arrow-down-tray')
-                ->disabled(fn () => $this->currentProject() === null)
+                ->visible(fn () => $this->currentProject() !== null)
                 ->modalHeading(fn () => 'Exportar mapa — '.($this->currentProject()?->name ?? ''))
                 ->modalDescription(fn () => ($this->technician
                     ? 'Só os pontos e percursos do técnico selecionado'
@@ -156,11 +232,6 @@ class ProjectMap extends Page
                     return response()->download($file['path'], $file['name'])->deleteFileAfterSend();
                 }),
         ];
-    }
-
-    public function getProjectOptions(): array
-    {
-        return Project::query()->orderByRaw('archived_at is not null')->orderBy('name')->pluck('name', 'uuid')->all();
     }
 
     public function getTechnicianOptions(): array

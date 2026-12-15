@@ -1,15 +1,56 @@
 <x-filament-panels::page>
+    @php $current = $this->currentProject(); @endphp
+
+    @include('filament.components.project-card-styles')
+
+    @if (! $current)
+        @php $cards = $this->projectCards(); @endphp
+        @if (empty($cards))
+            <div style="padding:3rem 1rem;text-align:center;opacity:.7;border:1px dashed rgba(127,127,127,.35);border-radius:.75rem">
+                Ainda não há projetos para mostrar no mapa.
+            </div>
+        @else
+            <div class="gt-cards">
+                @foreach ($cards as $card)
+                    <button type="button" class="gt-card" wire:click="openProject('{{ $card['uuid'] }}')" wire:key="map-card-{{ $card['uuid'] }}">
+                        @if ($card['cover'])
+                            {{-- pré-visualização fixa da zona com mais registos (sem arrastar nem zoom: o cartão é para clicar) --}}
+                            <span class="gt-cover-map" wire:ignore aria-hidden="true"
+                                  x-data="{ points: @js($card['cover']['points']) }"
+                                  x-init="$nextTick(() => {
+                                      const map = L.map($el, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+                                          boxZoom: false, keyboard: false, touchZoom: false, tap: false, attributionControl: false });
+                                      L.tileLayer(@js(config('geotrack.map_tiles_url')), { maxZoom: 19 }).addTo(map);
+                                      const dots = points.map(p => L.circleMarker(p, { radius: 4, weight: 1.5, color: '#FFFFFF', fillColor: '#0D806B', fillOpacity: .9 }).addTo(map));
+                                      map.fitBounds(L.featureGroup(dots).getBounds(), { padding: [18, 18], maxZoom: 16 });
+                                  })"></span>
+                        @else
+                            <span class="gt-cover-logo"><img src="{{ asset('images/geotrack-mark.svg') }}" alt=""></span>
+                        @endif
+                        <span class="gt-card-body">
+                            <span><x-filament::badge :color="$card['color']" size="sm" style="display:inline-flex">{{ $card['status'] }}</x-filament::badge></span>
+                            <span class="gt-card-title">{{ $card['name'] }}</span>
+                            <span class="gt-card-meta">
+                                @if ($card['records'] > 0)
+                                    {{ number_format($card['records'], 0, ',', '.') }} {{ $card['records'] === 1 ? 'registo' : 'registos' }} com localização
+                                    · último a {{ $card['last'] }}
+                                @else
+                                    Ainda sem registos com localização
+                                @endif
+                            </span>
+                        </span>
+                    </button>
+                @endforeach
+            </div>
+            <p style="font-size:.75rem;opacity:.6">{!! config('geotrack.map_tiles_attribution') !!}</p>
+        @endif
+    @else
+    <div class="gt-head">
+        <x-filament::button color="gray" size="sm" icon="heroicon-m-arrow-left" wire:click="backToProjects">Projetos</x-filament::button>
+        <h2>{{ $current->name }}</h2>
+    </div>
+
     <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:end">
-        <label style="display:flex;flex-direction:column;gap:.25rem;min-width:18rem">
-            <span style="font-size:.875rem;font-weight:500">Projeto</span>
-            <x-filament::input.wrapper>
-                <x-filament::input.select wire:model.live="project">
-                    @foreach ($this->getProjectOptions() as $uuid => $name)
-                        <option value="{{ $uuid }}">{{ $name }}</option>
-                    @endforeach
-                </x-filament::input.select>
-            </x-filament::input.wrapper>
-        </label>
         <label style="display:flex;flex-direction:column;gap:.25rem;min-width:14rem">
             <span style="font-size:.875rem;font-weight:500">Técnico</span>
             <x-filament::input.wrapper>
@@ -113,7 +154,12 @@
                 map.addLayer(layer);
                 this.$refs.map._gt = { map, layer, tracksLayer, arrows: [] };
                 this.render(@js($this->points()), @js($this->tracks()));
-                Livewire.on('map-data', ({ points, tracks }) => this.render(points, tracks));
+                // ao voltar aos cartões este mapa desaparece: desligar o ouvinte para não se acumularem
+                this.off = Livewire.on('map-data', ({ points, tracks }) => this.render(points, tracks));
+            },
+            destroy() {
+                this.off?.();
+                this.$refs.map?._gt?.map.remove();
             }
          }">
         <div x-ref="map" style="height:70vh;min-height:24rem;width:100%;border-radius:.75rem;z-index:0"></div>
@@ -128,5 +174,6 @@
             <span style="display:inline-block;transform:translateY(1px)">&#10148;</span> sentido do percurso
             — passe o rato (ou toque) nas marcas para ver o técnico e a hora
         </p>
+    @endif
     @endif
 </x-filament-panels::page>

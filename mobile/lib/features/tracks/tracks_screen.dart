@@ -97,27 +97,8 @@ class _StartPanel extends ConsumerWidget {
     Future<void> start() async {
       final user = ref.read(authProvider).value!.user;
 
-      // Formulário do percurso (se o projeto o tiver): só começa a gravar depois de respondido.
-      TrackFormResult? answers;
-      final form = await ref.read(databaseProvider).currentTrackForm(projectUuid);
-      if (form != null) {
-        final schema = FormSchema.fromJson(decodeJson(form.schemaJson));
-        if (schema.fields.isNotEmpty) {
-          if (!context.mounted) return;
-          answers = await Navigator.of(context).push<TrackFormResult>(
-            MaterialPageRoute(builder: (_) => TrackFormScreen(schema: schema, version: form.version, uuid: form.uuid)),
-          );
-          if (answers == null) return; // voltou atrás: não inicia
-        }
-      }
-
-      final error = await ref.read(trackingProvider.notifier).start(
-            projectUuid: projectUuid,
-            userUuid: user.uuid,
-            formVersion: answers?.version,
-            formVersionUuid: answers?.uuid,
-            formData: answers?.data,
-          );
+      // Começa logo a gravar; as perguntas do percurso (se houver) fazem-se ao finalizar.
+      final error = await ref.read(trackingProvider.notifier).start(projectUuid: projectUuid, userUuid: user.uuid);
       if (error != null && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
       }
@@ -129,7 +110,7 @@ class _StartPanel extends ConsumerWidget {
       Text(
         'Grava a rota, o tempo, a distância e as paragens. Continua a gravar com o ecrã desligado e enquanto faz registos. '
         'Durante o percurso pode marcar pausas e descargas, que ficam fora das contas do circuito. '
-        '${project?.trackFormVersionUuid != null ? 'Antes de começar, responde às perguntas do percurso. ' : ''}'
+        '${project?.trackFormVersionUuid != null ? 'Ao finalizar, responde às perguntas do percurso. ' : ''}'
         'Funciona sem Internet.',
         style: t.bodyMedium,
       ),
@@ -218,20 +199,60 @@ class _LivePanelState extends ConsumerState<_LivePanel> {
   }
 
   Future<void> _finish() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Finalizar o percurso?'),
-        content: Text('${widget.state.isPaused ? 'A pausa termina agora. ' : widget.state.isUnloading ? 'A descarga termina agora. ' : ''}'
-            'O percurso fica guardado no telemóvel e é enviado para o servidor quando houver rede.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Continuar a gravar')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Finalizar')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    await ref.read(trackingProvider.notifier).finish();
+    final track = widget.state.track;
+    if (track == null) return;
+
+    // Perguntas do percurso (se o projeto as tiver e ainda não estiverem respondidas — percursos iniciados
+    // na versão anterior da app já as têm do início).
+    FormSchema? schema;
+    FormVersion? form;
+    if (track.formDataJson == null) {
+      form = await ref.read(databaseProvider).currentTrackForm(track.projectUuid);
+      final s = form == null ? null : FormSchema.fromJson(decodeJson(form.schemaJson));
+      if (s != null && s.fields.isNotEmpty) schema = s;
+    }
+    if (!mounted) return;
+
+    final note = widget.state.isPaused
+        ? 'A pausa termina agora. '
+        : widget.state.isUnloading
+            ? 'A descarga termina agora. '
+            : '';
+
+    TrackFormResult? answers;
+    if (schema != null) {
+      // O ecrã das perguntas é a confirmação: só fecha com as obrigatórias respondidas;
+      // ao voltar atrás o percurso continua a gravar.
+      answers = await Navigator.of(context).push<TrackFormResult>(MaterialPageRoute(
+        builder: (_) => TrackFormScreen(schema: schema!, version: form!.version, uuid: form.uuid, note: note),
+      ));
+      if (answers == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('O percurso continua a gravar. Para finalizar, responda às perguntas obrigatórias.'),
+          ));
+        }
+        return;
+      }
+    } else {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Finalizar o percurso?'),
+          content: Text('${note}O percurso fica guardado no telemóvel e é enviado para o servidor quando houver rede.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Continuar a gravar')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Finalizar')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await ref.read(trackingProvider.notifier).finish(
+          formVersion: answers?.version,
+          formVersionUuid: answers?.uuid,
+          formData: answers?.data,
+        );
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Percurso guardado.'), duration: Duration(seconds: 3)),

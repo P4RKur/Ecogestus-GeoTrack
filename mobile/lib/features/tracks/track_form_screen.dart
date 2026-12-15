@@ -12,15 +12,19 @@ class TrackFormResult {
   final Map<String, dynamic> data;
 }
 
-/// Formulário do percurso, mostrado ao carregar em "Iniciar percurso": o percurso só começa depois de
-/// respondidas as perguntas obrigatórias, tal como um registo só se guarda completo.
+/// Formulário do percurso, mostrado ao carregar em "Finalizar": o percurso só termina depois de
+/// respondidas as perguntas obrigatórias, tal como um registo só se guarda completo. Enquanto isso,
+/// e se o técnico voltar atrás, o percurso continua a gravar.
 /// Devolve [TrackFormResult] ao confirmar, ou null se o técnico voltar atrás.
 class TrackFormScreen extends StatefulWidget {
-  const TrackFormScreen({super.key, required this.schema, required this.version, required this.uuid});
+  const TrackFormScreen({super.key, required this.schema, required this.version, required this.uuid, this.note});
 
   final FormSchema schema;
   final int version;
   final String uuid;
+
+  /// Aviso no topo (ex.: "A pausa termina agora.").
+  final String? note;
 
   @override
   State<TrackFormScreen> createState() => _TrackFormScreenState();
@@ -32,7 +36,7 @@ class _TrackFormScreenState extends State<TrackFormScreen> {
   late Map<String, dynamic> _data = Map.of(FormDefaults.forNewRecord(widget.schema));
   Map<String, String> _errors = const {};
 
-  void _start() {
+  void _finish() {
     final errors = _validator.validate(widget.schema, _data);
     if (errors.isNotEmpty) {
       setState(() => _errors = errors);
@@ -51,10 +55,18 @@ class _TrackFormScreenState extends State<TrackFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Antes de iniciar o percurso')),
+      appBar: AppBar(title: const Text('Finalizar o percurso')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 12),
+            child: Text(
+              '${widget.note ?? ''}Responda às perguntas para finalizar. '
+              'Até lá o percurso continua a gravar; se voltar atrás, nada se perde.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
           DynamicForm(
             schema: widget.schema,
             data: _data,
@@ -72,9 +84,9 @@ class _TrackFormScreenState extends State<TrackFormScreen> {
           child: SizedBox(
             height: 60,
             child: FilledButton.icon(
-              onPressed: _start,
-              icon: const Icon(Icons.play_arrow_rounded, size: 30),
-              label: const Text('INICIAR PERCURSO', style: TextStyle(fontSize: 18)),
+              onPressed: _finish,
+              icon: const Icon(Icons.stop_rounded, size: 30),
+              label: const Text('FINALIZAR PERCURSO', style: TextStyle(fontSize: 18)),
             ),
           ),
         ),

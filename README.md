@@ -48,9 +48,13 @@ docker run --rm -v "%cd%:/app" -v geotrack-backend-node:/app/node_modules -w /ap
   Publicar nova versão (só o responsável), Transferir responsável
 - **Registos** — todos os projetos, filtros por projeto/técnico/data/conflito; detalhe com fotografias, mapa,
   respostas, histórico; *Editar respostas* e *Resolver conflito*
+- **Possíveis duplicados** — pares de registos do mesmo projeto a menos de X metros (definição do projeto,
+  10 m por omissão, 0 desliga); abrir os dois ou marcar *Não é duplicado*. A app também avisa ao guardar
 - **Percursos** — percursos dos técnicos (mapa, tempo, distância, velocidade média, paragens com horas);
   ver [docs/PERCURSOS.md](docs/PERCURSOS.md)
-- **Mapa** — pontos do projeto selecionado, agrupados, filtro por técnico, interruptor *Mostrar percursos*;
+- **Mapa** — primeiro um cartão por projeto (como na Galeria), com a capa a mostrar a zona com mais registos
+  (quadrícula de ~1 km mais cheia) ou a marca GeoTrack se ainda não houver registos com localização. Ao abrir:
+  pontos do projeto, agrupados, filtro por técnico e datas, interruptor *Mostrar percursos*;
   botão **Exportar mapa** em GPX, KML, KMZ ou GeoJSON com o que o mapa mostra (projeto e técnico escolhidos,
   percursos e paragens opcionais). Cada percurso também se exporta sozinho na sua página
 - **Exportações** — Excel (folhas Registos, Fotografias, Perguntas), CSV (";", abre no Excel PT) e GeoJSON;
@@ -59,6 +63,7 @@ docker run --rm -v "%cd%:/app" -v geotrack-backend-node:/app/node_modules -w /ap
   em segundo plano (fila) e fica em *Exportações recentes* com **Descarregar** durante 7 dias
 - **Galeria** — primeiro um cartão por projeto (menos rascunhos; capa = fotografia mais recente, ou a marca
   GeoTrack se ainda não tiver fotos); ao abrir, as fotografias do projeto com filtros por técnico, código e datas
+  e botão para descarregar todas num ZIP (de um projeto ou de todos; com a folha `fotografias.csv`)
 - **Equipa** — utilizadores e perfis; "ativos hoje" = quem sincronizou hoje
 - Todas as listas: 10, 20, 50 ou 100 por página. O filtro **Respostas** só aparece com um projeto escolhido e
   mostra as perguntas desse projeto

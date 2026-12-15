@@ -73,18 +73,41 @@ class UserResource extends Resource
             TextInput::make('email')->label('Email')->email()->required()->unique(ignoreRecord: true)
                 ->dehydrateStateUsing(fn ($state) => mb_strtolower(trim($state))),
             Select::make('role')->label('Perfil')->required()->default(UserRole::Technician->value)
-                ->options(collect(UserRole::cases())->mapWithKeys(fn (UserRole $r) => [$r->value => $r->label()])),
+                ->options(collect(UserRole::cases())->mapWithKeys(fn (UserRole $r) => [$r->value => $r->label()]))
+                ->disabled(fn (?User $record) => static::adminLock($record) !== null)
+                ->helperText(fn (?User $record) => static::adminLock($record)),
             TextInput::make('initials')->label('Iniciais')->maxLength(4)
                 ->helperText('Usadas nos códigos provisórios (ex: SV-CN-0007)'),
             TextInput::make('phone')->label('Telefone')->tel(),
             Toggle::make('is_active')->label('Ativo')->default(true)
-                ->helperText('Desativar corta o acesso na sincronização seguinte.'),
+                ->disabled(fn (?User $record) => static::adminLock($record) !== null)
+                ->helperText(fn (?User $record) => static::adminLock($record) ?? 'Desativar corta o acesso na sincronização seguinte.'),
             TextInput::make('password')->label('Palavra-passe')->password()->revealable()
                 ->minLength(8)
                 ->required(fn (string $operation) => $operation === 'create')
                 ->dehydrated(fn ($state) => filled($state))
                 ->helperText(fn (string $operation) => $operation === 'edit' ? 'Deixe vazio para manter.' : null),
         ]);
+    }
+
+    /**
+     * Perfil e "Ativo" bloqueados (devolve o motivo) para a própria conta e para o último administrador ativo:
+     * ninguém fica de fora do painel por engano. Campo bloqueado não é gravado, o valor fica como está.
+     */
+    public static function adminLock(?User $record): ?string
+    {
+        if (! $record?->exists) {
+            return null;
+        }
+
+        if ($record->is(auth()->user())) {
+            return 'Não pode alterar o perfil nem desativar a sua própria conta.';
+        }
+
+        $lastAdmin = $record->isAdmin() && $record->is_active
+            && ! User::query()->where('role', UserRole::Admin->value)->where('is_active', true)->whereKeyNot($record->getKey())->exists();
+
+        return $lastAdmin ? 'É o único administrador ativo: crie ou ative outro antes de alterar este.' : null;
     }
 
     public static function table(Table $table): Table

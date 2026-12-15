@@ -127,6 +127,32 @@ void main() {
     expect((await TracksRepository(_db).points(t.uuid)).length, 181);
   });
 
+  test('as respostas do percurso guardam-se ao finalizar (começa sem elas)', () async {
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final ctrl = c.read(testTrackingProvider.notifier);
+    await pump();
+
+    await ctrl.start(projectUuid: 'p1', userUuid: 'u1');
+    var t = (await _db.select(_db.tracks).get()).single;
+    expect(t.formDataJson, isNull, reason: 'nada se pergunta ao iniciar');
+
+    await ctrl.finish(formVersion: 2, formVersionUuid: 'f2', formData: {'matricula': 'AA-00-BB'});
+    t = (await _db.select(_db.tracks).get()).single;
+    expect(t.status, TrackStatus.finished);
+    expect([t.formVersion, t.formVersionUuid, t.formDataJson], [2, 'f2', '{"matricula":"AA-00-BB"}']);
+  });
+
+  test('percurso iniciado na versão anterior (já com respostas) mantém-nas ao finalizar', () async {
+    await TracksRepository(_db).create(
+      uuid: 't-antigo', projectUuid: 'p1', userUuid: 'u1',
+      formVersion: 1, formVersionUuid: 'f1', formData: {'matricula': 'XX'},
+    );
+    await TracksRepository(_db).finish('t-antigo', TrackStats.empty);
+    final t = (await _db.select(_db.tracks).get()).single;
+    expect([t.formVersion, t.formVersionUuid, t.formDataJson], [1, 'f1', '{"matricula":"XX"}']);
+  });
+
   test('só um percurso de cada vez', () async {
     final c = ProviderContainer();
     addTearDown(c.dispose);

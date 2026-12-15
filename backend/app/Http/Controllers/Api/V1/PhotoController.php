@@ -74,11 +74,31 @@ class PhotoController extends Controller
         $photo = Photo::with('project')->where('uuid', $uuid)->firstOrFail();
         $user = $request->user();
 
-        abort_unless($user->isAdmin() || $user->roleIn($photo->project) !== null, 403);
+        abort_unless($this->canView($user, $photo), 403);
 
         return response()->json([
             'url' => $photo->temporaryUrl((bool) $request->boolean('thumb')),
         ]);
+    }
+
+    /**
+     * A mesma regra do /sync/pull: quem recebe o registo pode ver as fotos dele. Com "técnicos veem os registos de
+     * toda a equipa" desligado, técnicos e leitores só veem as fotos dos seus registos (antes viam as de todos).
+     */
+    private function canView(User $user, Photo $photo): bool
+    {
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        $role = $user->roleIn($photo->project);
+        if ($role === null) {
+            return false;
+        }
+
+        return $role === ProjectRole::Manager
+            || $photo->project->setting('technicians_see_all_records')
+            || (int) $photo->record()->withTrashed()->value('user_id') === (int) $user->id;
     }
 
     private function canUpload(User $user, Photo $photo): bool

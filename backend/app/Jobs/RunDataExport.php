@@ -3,6 +3,8 @@
 namespace App\Jobs;
 
 use App\Models\DataExport;
+use App\Models\Project;
+use App\Services\Export\PhotosExporter;
 use App\Services\Export\RecordsExporter;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -22,11 +24,12 @@ class RunDataExport implements ShouldQueue
     /** Uma tentativa: se falhar, o administrador vê o erro e pede outra. */
     public int $tries = 1;
 
-    public int $timeout = 1800;
+    /** 1 h: o ZIP com as fotografias de todos os projetos descarrega-as uma a uma do armazenamento. */
+    public int $timeout = 3600;
 
     public function __construct(public DataExport $export) {}
 
-    public function handle(RecordsExporter $exporter): void
+    public function handle(RecordsExporter $exporter, PhotosExporter $photos): void
     {
         $export = $this->export->fresh();
         if (! $export || $export->status !== DataExport::QUEUED) {
@@ -35,20 +38,32 @@ class RunDataExport implements ShouldQueue
 
         $export->update(['status' => DataExport::RUNNING]);
 
-        $request = $export->toRequest();
-        if ($request->projects->isEmpty()) {
-            throw new \RuntimeException('Os projetos escolhidos já não existem.');
+        if ($export->isPhotos()) {
+            $projects = Project::whereIn('id', $export->params['project_ids'] ?? [])->orderBy('name')->get();
+            if ($projects->isEmpty()) {
+                throw new \RuntimeException('Os projetos escolhidos já não existem.');
+            }
+            $file = $photos->export($projects, (bool) ($export->params['all_projects'] ?? false));
+        } else {
+            $request = $export->toRequest();
+            if ($request->projects->isEmpty()) {
+                throw new \RuntimeException('Os projetos escolhidos já não existem.');
+            }
+            $file = $exporter->export($request, $export->user);
         }
-
-        $file = $exporter->export($request, $export->user);
 
         $path = 'exports/'.$export->id.'/'.$file['name'];
-        $stream = fopen($file['path'], 'rb');
-        Storage::disk('local')->put($path, $stream);
-        if (is_resource($stream)) {
-            fclose($stream);
+        $disk = Storage::disk('local');
+        $disk->makeDirectory(dirname($path));
+        // mover em vez de copiar: um ZIP de fotografias pode ter vários GB (cópia só se for outro disco)
+        if (! @rename($file['path'], $disk->path($path))) {
+            $stream = fopen($file['path'], 'rb');
+            $disk->put($path, $stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+            @unlink($file['path']);
         }
-        @unlink($file['path']);
 
         $export->update([
             'status' => DataExport::READY,
@@ -64,7 +79,7 @@ class RunDataExport implements ShouldQueue
                 ->success()
                 ->icon('heroicon-o-arrow-down-tray')
                 ->title('Exportação pronta')
-                ->body($export->label.' · '.number_format($file['count'], 0, ',', '.').' registos ('.strtoupper($export->format).'). '
+                ->body($export->label.' · '.number_format($file['count'], 0, ',', '.').' '.$export->countUnit().' ('.strtoupper($export->format).'). '
                     .'Disponível durante '.DataExport::KEEP_DAYS.' dias.')
                 ->actions([
                     Action::make('download')->label('Descarregar')->button()->url($export->downloadUrl()),
