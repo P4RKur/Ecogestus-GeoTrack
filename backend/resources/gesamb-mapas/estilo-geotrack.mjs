@@ -142,6 +142,8 @@ body.show-legend #legend,body.show-poi #poi{display:block!important;animation:gt
 #legend .gt-x,#poi .gt-x{flex:none;border:0;background:none;color:${GT.muted};border-radius:8px;width:28px;height:28px;display:grid;place-items:center;cursor:pointer;padding:0;margin:0}
 #legend .gt-x:hover,#poi .gt-x:hover{background:${GT.soft};color:${GT.ink}}
 .leaflet-bottom.leaflet-right .leaflet-control-zoom{margin-bottom:6px}
+/* o menu das camadas, quando aberto, fica por cima dos botões "Exportar" e "Ecrã inteiro" */
+.leaflet-top.leaflet-right{z-index:1002}
 .maponly .gt-bar{display:none!important}
 @media (max-width:700px){
   .gt-btn .t{display:none}
