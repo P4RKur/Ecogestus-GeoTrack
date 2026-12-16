@@ -13,12 +13,16 @@ ficheiro. **[Você]** = ação sua; **[Claude]** = trabalho no código; **[Autor
 | Que dados tem? | Inventário de contentores da GESAMB (morada, código, tipos). Sem dados pessoais |
 | Quantos mapas? | Uma página com 5 zonas em separadores (como o ficheiro do autor) |
 | Cores dos ecopontos | Completo = verde GeoTrack `#0D806B`; incompleto = vermelho `#C44F48`. As fatias P/E/V mantêm azul/amarelo/verde |
+| Zona industrial (16 dez) | **Sem filtros da zona industrial**: a secção sai da legenda e já não se pede ao OpenStreetMap |
+| Estabelecimentos (16 dez) | Só com o botão **"Carregar estabelecimentos"** no painel; ao abrir a página não há pedidos ao OpenStreetMap |
+| Filtros entre zonas (16 dez) | **Partilhados**: o que se escolhe numa zona (tipos de contentor, raio dos ecopontos, categorias e mapa de calor dos estabelecimentos, estabelecimentos carregados) aplica-se às outras ao mudar de separador. Só nesta visita: ao recarregar volta ao início. A divisão Malagueira / Horta das Figueiras fica só nessa zona |
 
 ## Como está montado [Claude]
 
 - `backend/resources/gesamb-mapas/estilo-geotrack.mjs` — lê o HTML do autor e muda **só o aspeto**: letra
   (DM Sans e Manrope, embutidas), cores, painéis, legenda, filtros, botões, janelas, controlos do mapa e cor dos
-  marcadores. Dados, pontos, filtros e exportações ficam exatamente como no original.
+  marcadores. Dados, pontos e exportações ficam como no original; nos filtros, os três pedidos da tabela acima
+  (zona industrial, botão dos estabelecimentos, filtros partilhados).
   Arrumação "mapa amplo" (pedida pela chefia): cabeçalho numa só linha; "Legenda e filtros" e "Estabelecimentos"
   abrem e fecham por botões em cima do mapa (fechados ao abrir); o resumo da zona fica no topo da legenda;
   "Exportar" e "Ecrã inteiro" (esconde também o cabeçalho; Esc volta) à direita; zoom em baixo, à direita. Se o autor mudar a estrutura
@@ -40,8 +44,7 @@ telemóvel (ou no emulador: `http://10.0.2.2:8001/gesamb-mapas`).
 
 ## Publicar [Você + Claude]
 
-Publicada à parte da renovação: ramo `gesamb-mapas`, criado a partir do `main` só com a página → juntar ao
-`main` → o Coolify publica sozinho. Quando a renovação for para o `main`, a página já lá está.
+A renovação já está no `main`: commit → `main` → o Coolify publica sozinho.
 
 Depois confirmar em `https://geotrack.ecogestus.com/gesamb-mapas` numa janela anónima e no telemóvel com dados
 móveis.
@@ -53,7 +56,7 @@ pedir ajuda.
 
 ## Atualizar o mapa [Autor + Claude]
 
-1. O autor envia o HTML novo.
+1. O autor envia o HTML novo. O atual está em `Documents\documentos_temp\Ecogestus\GESAMB\mapas\mapa_ecopontos_Evora_5_zonas.html`.
 2. Na pasta `backend` (com `npm run build` já feito, para existirem as fontes):
    `node resources/gesamb-mapas/estilo-geotrack.mjs <ficheiro-recebido.html>`
 3. Ver em `http://localhost:8001/gesamb-mapas`, correr os testes, commit → `main` → o Coolify publica. O link não

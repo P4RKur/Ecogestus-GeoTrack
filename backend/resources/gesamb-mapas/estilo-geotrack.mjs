@@ -1,6 +1,7 @@
 // Aplica a identidade visual do GeoTrack ao mapa da GESAMB feito por fora (HTML único com 5 zonas).
 // Só muda o aspeto (cores, letra, painéis, botões, marcadores) e a arrumação para o mapa ficar amplo
-// (cabeçalho numa linha, painéis que abrem por botões, ecrã inteiro); dados e funcionalidades ficam como no original.
+// (cabeçalho numa linha, painéis que abrem por botões, ecrã inteiro). Pedidos da GESAMB: sem filtros da zona
+// industrial, estabelecimentos só com o botão "Carregar estabelecimentos" e filtros partilhados pelas 5 zonas.
 //
 // Uso (na pasta backend, depois de `npm run build` para existirem as fontes em public/build):
 //   node resources/gesamb-mapas/estilo-geotrack.mjs <ficheiro-recebido.html>
@@ -122,6 +123,9 @@ select:focus,input:focus-visible,button:focus-visible{outline:2px solid ${GT.gre
 #expModal .ft button#expGo{background:${GT.green};border-color:${GT.green};color:#fff;padding:9px 18px;font-size:13px;border-radius:10px}
 #expModal .ft button#expGo:hover{background:${GT.greenDark};border-color:${GT.greenDark}}
 #expModal .ft button#expGo:disabled{opacity:.5;cursor:default}
+/* estabelecimentos só quando pedidos */
+#poi .gt-load{display:block;width:100%;margin-top:10px;background:${GT.green};border-color:${GT.green};color:#fff;padding:9px 12px;font-size:13px;border-radius:10px}
+#poi .gt-load:hover{background:${GT.greenDark};border-color:${GT.greenDark};color:#fff}
 #hintM{background:rgba(16,43,38,.9);border-radius:999px;padding:7px 14px}
 
 /* ---- mapa amplo: painéis fechados até serem pedidos, botões por cima do mapa ---- */
@@ -190,6 +194,34 @@ const ZONE_JS = `<script>
   addEventListener('message',e=>{ if(!e.data||e.data.gtAmplo===undefined) return; bFull.setAttribute('aria-pressed',e.data.gtAmplo);
     bFull.querySelector('.t').textContent=e.data.gtAmplo?'Sair do ecrã inteiro':'Ecrã inteiro'; setTimeout(()=>map.invalidateSize(),60); });
   set('legend',false); set('poi',false);
+
+  // Estabelecimentos: só se consultam no OpenStreetMap quando se carrega no botão (antes era ao abrir o mapa).
+  let poisOn=false;
+  function loadPoisNow(){ if(poisOn) return; poisOn=true; loadPois(); share(); }
+  $('gtPoiLoad').onclick=loadPoisNow;
+
+  // Filtros partilhados pelas 5 zonas: cada mudança vai para a página, que a aplica às outras zonas ao abri-las.
+  // Fica de fora o que só existe numa zona (divisão Malagueira / Horta das Figueiras).
+  let applying=false, last={};
+  const inputs=()=>[...document.querySelectorAll('#legend input[data-k],#poi input[data-p],#poi input[data-h],#poi select[data-h],#rS')]
+    .filter(e=>!/^ZONE_/.test(e.dataset.k||''));
+  const keyOf=e=>e.id==='rS'?'rS':e.dataset.k?'k:'+e.dataset.k:e.dataset.p?'p:'+e.dataset.p:'h:'+e.dataset.h;
+  const isBox=e=>e.type==='checkbox'||e.type==='radio';
+  function share(){ if(applying) return; const s={pois:poisOn}; inputs().forEach(e=>{ s[keyOf(e)]=isBox(e)?e.checked:e.value; });
+    parent.postMessage({gtState:s},location.origin==='null'?'*':location.origin); }
+  function apply(s){ last=s||{}; applying=true;
+    try{
+      inputs().forEach(e=>{ const v=last[keyOf(e)]; if(v===undefined) return;
+        if(isBox(e)){ if(e.type==='radio'&&!v) return; if(e.checked===v) return; e.checked=v; }
+        else { if(String(e.value)===String(v)) return; e.value=v; }
+        e.dispatchEvent(new Event('change',{bubbles:true})); });
+    } finally { applying=false; }
+    if(last.pois) loadPoisNow(); }
+  document.addEventListener('change',e=>{ if(!applying&&e.target.closest&&e.target.closest('#legend,#poi')) setTimeout(share,0); });
+  // as caixas dos estabelecimentos só aparecem depois de carregados: aplica-lhes o que já foi escolhido noutra zona
+  new MutationObserver(()=>{ if(!applying) apply(last); }).observe($('poiBody'),{childList:true});
+  addEventListener('message',e=>{ if(e.data&&e.data.gtApply) apply(e.data.gtApply); });
+  parent.postMessage('gt-ready',location.origin==='null'?'*':location.origin);
 })();
 </script>`;
 
@@ -207,10 +239,27 @@ const ZONE_HEX = [
     ['#e4e7eb', GT.line], ['#3e4c59', '#3a4744'], ['#d0d5db', GT.line], ['#f3f4f6', GT.soft],
 ];
 
+// Pedidos da GESAMB (16 dez 2026): sem filtros da zona industrial e estabelecimentos só quando pedidos.
+// A secção da zona industrial sai da legenda e deixa de se pedir ao OpenStreetMap (o filtro fica sempre desligado).
+const ZI_LEGEND = /L_html \+= `<h2>\$\{HAS_SPLIT\?'Zona industrial':'Zonas industriais \(OSM\)'\}<\/h2>[\s\S]*?<div class="zst" id="ziStatus"><\/div>`;/;
+const ZONE_CHANGES = [
+    ['\nloadZI();\n', '\n// loadZI(): zonas industriais não usadas na página pública\n', 'pedido das zonas industriais'],
+    ['\nloadPois();\n', '\n// loadPois(): só com o botão "Carregar estabelecimentos"\n', 'carregamento automático dos estabelecimentos'],
+    ['<div id="poiStatus">A carregar estabelecimentos…</div>',
+        '<div id="poiStatus">Restauração, comércio, alojamento e serviços do OpenStreetMap, com a distância ao ecoponto mais próximo. '
+        + 'A consulta pode demorar até 1 minuto.<button type="button" id="gtPoiLoad" class="gt-load">Carregar estabelecimentos</button></div>',
+        'texto inicial dos estabelecimentos'],
+    ['consultado ao abrir o mapa.', 'consultado ao carregar os estabelecimentos.', 'nota da fonte dos estabelecimentos'],
+];
+
 function restyleZone(html, key) {
     html = replaceOnce(html, '</head>', `<style id="gt">${ZONE_CSS}</style>\n</head>`, `</head> na zona ${key}`);
     html = replaceOnce(html, '</body>', `${ZONE_JS}\n</body>`, `</body> na zona ${key}`);
     for (const [from, to, what] of ZONE_COLOURS) html = replaceOnce(html, from, to, `${what} na zona ${key}`);
+    for (const [from, to, what] of ZONE_CHANGES) html = replaceOnce(html, from, to, `${what} na zona ${key}`);
+    const zi = html.match(ZI_LEGEND);
+    if (!zi || html.match(new RegExp(ZI_LEGEND.source, 'g')).length !== 1) throw new Error(`Filtros da zona industrial não encontrados na zona ${key}.`);
+    html = html.replace(ZI_LEGEND, () => '// (filtros da zona industrial retirados na página pública)');
     html = replaceAll(html, 'font-family="Arial,sans-serif"', 'font-family="DM Sans,Arial,sans-serif"');
     // Só no código do mapa (depois do Leaflet), para não mexer nas bibliotecas embutidas.
     const cut = html.indexOf('const DATA =');
@@ -257,6 +306,13 @@ addEventListener('message',e=>{ if(e.data!=='gt-amplo'||!Object.values(frames).s
   if(on&&document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); else if(!on&&document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   gtAmplo(on); });
 document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&document.body.classList.contains('amplo')) gtAmplo(false); });
+// Filtros partilhados: a última escolha de cada filtro (de qualquer zona) aplica-se à zona que se abre.
+// Só nesta visita: ao recarregar a página volta tudo ao início.
+var GT_STATE={};
+function gtSend(f){ try{ f.contentWindow.postMessage({gtApply:GT_STATE||{}},'*'); }catch(e){} }
+addEventListener('message',e=>{ const f=Object.values(frames).find(f=>f.contentWindow===e.source); if(!f) return;
+  if(e.data==='gt-ready'){ gtSend(f); return; }
+  if(e.data&&e.data.gtState) Object.assign(GT_STATE,e.data.gtState); });
 `;
 
 let page = readFileSync(input, 'utf8');
@@ -285,6 +341,7 @@ page = replaceOnce(page,
     "const fonts=document.getElementById('gt-fonts').textContent, doc=new TextDecoder().decode(u).replace('/*__GT_FONTS__*/',()=>fonts);\n  const url=URL.createObjectURL(new Blob([doc],{type:'text/html;charset=utf-8'}));",
     'criação do iframe da zona');
 page = replaceOnce(page, '</script></body></html>', `${PAGE_JS}</script></body></html>`, 'fim do código da página');
+page = replaceOnce(page, "const f=load(k); f.classList.add('on');", "const f=load(k); f.classList.add('on'); gtSend(f);", 'troca de zona');
 
 const target = join(here, 'index.html');
 writeFileSync(target, page);

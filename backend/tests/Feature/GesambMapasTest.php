@@ -25,5 +25,6 @@ class GesambMapasTest extends TestCase
         $this->assertStringContainsString('id="gt-fonts"', $html);
         $this->assertStringContainsString('Zona de intervenção', $html);
         $this->assertStringContainsString("addEventListener('message'", $html); // ecrã inteiro (mapa amplo)
+        $this->assertStringContainsString('gtApply', $html); // filtros partilhados entre as 5 zonas
     }
 }
